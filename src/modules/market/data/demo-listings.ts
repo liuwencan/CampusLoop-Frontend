@@ -1,0 +1,55 @@
+import type { MyListing } from '@/modules/market/types/listing.types'
+
+/** 仅供游客预览，编号不作为真实商品编号提交。 */
+export const DEMO_LISTINGS: readonly MyListing[] = [
+  {
+    id: 1,
+    title: '罗技 MX Keys Mini 无线蓝牙键盘',
+    price: 360,
+    condition: '九九新',
+    location: '紫金港 · 东区教学楼',
+    image: '/images/market/product-1.png',
+    status: 'on-sale',
+    views: 128,
+    favorites: 14,
+  },
+  {
+    id: 7,
+    title: '索尼 A6400 微单相机套机',
+    price: 4600,
+    condition: '九五新',
+    location: '玉泉 · 曹光彪楼',
+    image: '/images/market/product-7.png',
+    status: 'rejected',
+    rejectionReason: '商品缺少机身序列号与镜头卡口清晰实拍图，请在编辑页补充后重新提交审核。',
+  },
+  {
+    id: 4,
+    title: '明基 ScreenBar 护眼屏幕挂灯',
+    price: 420,
+    condition: '九九新',
+    location: '紫金港 · 基础图书馆',
+    image: '/images/market/product-4.png',
+    status: 'pending',
+  },
+  {
+    id: 8,
+    title: '北鼎宿舍便携电热水壶 600ml',
+    price: 110,
+    condition: '九九新',
+    location: '紫金港 · 白沙学园',
+    image: '/images/market/product-8.png',
+    status: 'on-sale',
+    views: 64,
+    favorites: 7,
+  },
+  {
+    id: 5,
+    title: '计算机专业核心教材套装（4 册）',
+    price: 65,
+    condition: '九成新',
+    location: '紫金港 · 东区教学楼',
+    image: '/images/market/product-5.png',
+    status: 'off-shelf',
+  },
+]

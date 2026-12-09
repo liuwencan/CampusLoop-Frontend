@@ -1,0 +1,36 @@
+:root {
+  --color-primary: #004ac6;
+  --color-primary-hover: #2563eb;
+  --color-text: #191c1e;
+  --color-text-secondary: #434655;
+  --color-background: #f7f9fb;
+  --color-surface: #fff;
+  --color-surface-low: #f2f4f6;
+  --color-surface-container: #eceef0;
+  --color-border: #d0d5dd;
+  --color-border-soft: rgb(208 213 221 / 40%);
+  --color-feature-border: rgb(208 213 221 / 50%);
+  --color-error: #ba1a1a;
+  --color-error-surface: #ffdad6;
+  --color-error-border: #ffb4ab;
+  --color-info-surface: #e0f2fe;
+  --color-info-text: #0c4a6e;
+  --color-primary-surface: #e8effc;
+  --color-primary-border: rgb(0 74 198 / 35%);
+  --color-success: #15803d;
+  --color-success-surface: #dcfce7;
+  --color-success-border: rgb(21 128 61 / 30%);
+  --color-success-text: #14532d;
+  --color-warning: #b45309;
+  --color-warning-surface: #fff4c7;
+  --color-warning-border: #f2cc8f;
+  --color-warning-text: #78350f;
+  --color-image-overlay: rgb(25 28 30 / 75%);
+  --color-card-shadow: rgb(25 28 30 / 5%);
+  --color-overlay-surface: rgb(255 255 255 / 92%);
+  --radius-control: 10px;
+  --radius-feature: 12px;
+  --font-body: 'Noto Sans SC', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  --font-heading: 'Inter', var(--font-body);
+  --font-mono: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+}

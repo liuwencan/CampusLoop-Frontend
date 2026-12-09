@@ -1,0 +1,17 @@
+export const ROUTE_NAMES = {
+  market: 'market',
+  favorites: 'favorites',
+  history: 'history',
+  publish: 'publish',
+  myListings: 'my-listings',
+  itemDetail: 'item-detail',
+  itemEdit: 'item-edit',
+  demoItemDetail: 'demo-item-detail',
+  orders: 'orders',
+  orderDetail: 'order-detail',
+  login: 'login',
+  register: 'register',
+  account: 'account',
+  verification: 'verification',
+  notFound: 'not-found',
+} as const

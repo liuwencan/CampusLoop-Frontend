@@ -1,0 +1,96 @@
+@import './tokens.css';
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  min-width: 320px;
+  color: var(--color-text);
+  background: var(--color-background);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+button,
+input {
+  font: inherit;
+}
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+a {
+  color: var(--color-primary);
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 4px;
+}
+.auth-form .ant-form-item {
+  margin-bottom: 16px;
+}
+.auth-form .ant-form-item-label {
+  padding-bottom: 6px;
+}
+.auth-form .ant-form-item-label > label {
+  color: var(--color-text);
+  font-size: 12px;
+  height: auto;
+}
+.auth-form .ant-input,
+.auth-form .ant-input-affix-wrapper {
+  min-height: 44px;
+  padding: 10px 14px;
+  font-size: 14px;
+}
+.auth-form .ant-input-affix-wrapper .ant-input {
+  min-height: 0;
+  padding: 0;
+}
+.auth-form .ant-input::placeholder {
+  color: var(--color-text-secondary);
+  opacity: 0.7;
+}
+.auth-form .ant-form-item-extra {
+  padding-top: 6px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+.auth-form .ant-btn {
+  height: 44px;
+  margin-top: 4px;
+  box-shadow: none;
+  font-size: 14px;
+}
+.auth-form .submit-item {
+  margin-bottom: 0;
+}
+.auth-form .ant-input-password-icon {
+  color: var(--color-text-secondary);
+}
+.simple-page {
+  min-height: 100dvh;
+  padding: 48px 24px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 24px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

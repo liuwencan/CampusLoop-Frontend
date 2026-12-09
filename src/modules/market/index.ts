@@ -1,0 +1,7 @@
+export { marketRoutes } from './routes'
+export { default as MarketSidebar } from './components/MarketSidebar.vue'
+export { default as MarketActionDialog } from './components/MarketActionDialog.vue'
+export { default as MarketUserMenu } from './components/MarketUserMenu.vue'
+export { DEMO_PRODUCTS } from './data/demo-products'
+export { useDemoBrowsingStore } from './stores/demo-browsing.store'
+export type { MarketView } from './types/market.types'
