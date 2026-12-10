@@ -17,7 +17,6 @@ function emptyForm(): PublishFormValues {
     condition: undefined,
     price: undefined,
     location: '',
-    contactVisibility: 'PARTICIPANTS',
     description: '',
   }
 }
@@ -46,7 +45,7 @@ export function useItemPublish() {
     () =>
       !published.value &&
       (images.value.length > 0 ||
-        Object.entries(form).some(([key, value]) => key !== 'contactVisibility' && !!value)),
+        Object.values(form).some((value) => value !== undefined && value !== '')),
   )
 
   async function loadCategories(): Promise<void> {
@@ -113,7 +112,8 @@ export function useItemPublish() {
       images.value.push({
         id: crypto.randomUUID(),
         file,
-        url: URL.createObjectURL(file),
+        previewUrl: URL.createObjectURL(file),
+        url: '',
         status: 'uploading',
         progress: 0,
       })
@@ -128,7 +128,7 @@ export function useItemPublish() {
     const image = images.value.find((entry) => entry.id === id)
     if (!image) return
     requests.get(id)?.abort()
-    URL.revokeObjectURL(image.url)
+    URL.revokeObjectURL(image.previewUrl)
     images.value = images.value.filter((entry) => entry.id !== id)
   }
 
@@ -141,12 +141,13 @@ export function useItemPublish() {
   async function submit(): Promise<void> {
     if (submitting.value || published.value) return
     failure.value = ''
+    imageError.value = ''
     if (!eligible.value) {
       failure.value = '账号需正常且校园身份、实名认证均通过后，才可提交发布。'
       return
     }
-    if (!images.value.length || images.value.some((image) => image.status !== 'done')) {
-      imageError.value = '请至少上传一张实拍图，并等待所有图片上传成功。'
+    if (images.value.some((image) => image.status !== 'done')) {
+      imageError.value = '请等待所有图片上传成功，或删除上传失败的图片后再提交。'
       return
     }
     const { title, description, categoryId, condition, price, location } = form
@@ -157,7 +158,8 @@ export function useItemPublish() {
       description.length > PUBLISH_LIMITS.description ||
       !categoryId ||
       !categories.value.some((category) => category.value === categoryId) ||
-      !condition ||
+      !condition?.trim() ||
+      condition.length > PUBLISH_LIMITS.condition ||
       price == null ||
       !Number.isFinite(price) ||
       price < 0.01 ||
@@ -173,16 +175,15 @@ export function useItemPublish() {
         categoryId,
         title: title.trim(),
         description: description.trim(),
-        conditionLevel: condition,
+        conditionLevel: condition.trim(),
         price: Number(price.toFixed(2)),
         meetupLocation: location.trim(),
-        contactVisibility: form.contactVisibility,
-        imageUrls: images.value.map((image) => image.url!),
+        imageUrls: images.value.map((image) => image.url),
       })
       published.value = {
         id: result.id,
         title: result.title,
-        pendingReview: result.auditStatus === 'PENDING',
+        pendingReview: result.status === 'PENDING_REVIEW',
       }
     } catch (error) {
       failure.value = normalizeError(error).message
@@ -194,7 +195,7 @@ export function useItemPublish() {
   function clearImages(): void {
     requests.forEach((request) => request.abort())
     requests.clear()
-    images.value.forEach((image) => URL.revokeObjectURL(image.url))
+    images.value.forEach((image) => URL.revokeObjectURL(image.previewUrl))
     images.value = []
   }
 

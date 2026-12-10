@@ -14,3 +14,9 @@ export interface UpdateUserProfileDto {
   nickname?: string
   avatarUrl?: string | null
 }
+
+export interface ChangePasswordDto {
+  phone: string
+  code: string
+  newPassword: string
+}

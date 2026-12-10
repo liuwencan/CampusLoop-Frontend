@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { SyncOutlined } from '@ant-design/icons-vue'
 
-defineProps<{ compact?: boolean }>()
+defineProps<{ compact?: boolean; hideTagline?: boolean }>()
 </script>
 
 <template>
@@ -9,7 +9,7 @@ defineProps<{ compact?: boolean }>()
     <span class="brand-icon" aria-hidden="true"><SyncOutlined /></span>
     <span class="brand-copy"
       ><strong>{{ compact ? 'CampusLoop' : 'CampusLoop 循物' }}</strong
-      ><span>{{ compact ? '循物 · 校园二手' : '校园二手交易平台' }}</span></span
+      ><span v-if="!hideTagline">{{ compact ? '循物 · 校园二手' : '校园二手交易平台' }}</span></span
     >
   </div>
 </template>

@@ -2,8 +2,8 @@ import type { RouteRecordRaw } from 'vue-router'
 import { authRoutes } from '@/modules/auth'
 import { marketRoutes } from '@/modules/market'
 import { orderRoutes } from '@/modules/orders'
-import { favoriteRoutes } from '@/modules/favorites'
 import { historyRoutes } from '@/modules/history'
+import { messageRoutes } from '@/modules/messages'
 import { ROUTE_NAMES } from '@/shared/constants/routes'
 
 export const routes: RouteRecordRaw[] = [
@@ -11,8 +11,8 @@ export const routes: RouteRecordRaw[] = [
   ...authRoutes,
   ...marketRoutes,
   ...orderRoutes,
-  ...favoriteRoutes,
   ...historyRoutes,
+  ...messageRoutes,
   {
     path: '/:pathMatch(.*)*',
     name: ROUTE_NAMES.notFound,

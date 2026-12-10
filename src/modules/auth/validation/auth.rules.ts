@@ -31,6 +31,11 @@ const passwordRules: Rule[] = [
 ]
 
 export const registerRules: Record<string, Rule[]> = { phone: phoneRules, code: codeRules }
+export const passwordChangeRules: Record<string, Rule[]> = {
+  phone: phoneRules,
+  code: codeRules,
+  newPassword: passwordRules,
+}
 
 /** 仅校验当前方式，隐藏字段不参与校验或请求。 */
 export function getLoginRules(method: LoginMethod): Record<string, Rule[]> {

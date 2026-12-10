@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Alert,
@@ -8,8 +8,6 @@ import {
   Descriptions,
   DescriptionsItem,
   Empty,
-  Input,
-  Modal,
   Result,
   Skeleton,
   Tag,
@@ -23,6 +21,9 @@ import {
   SafetyCertificateOutlined,
 } from '@ant-design/icons-vue'
 import { orderApi } from '@/api/order/order.api'
+import { paymentApi } from '@/api/payment/payment.api'
+import { PaymentFeedback, useAlipayPayment } from '@/modules/payment'
+import { conditionLabel } from '@/modules/market/constants/market'
 import type { OrderDto } from '@/api/order/order.dto'
 import { useAuthStore } from '@/modules/auth'
 import BrandMark from '@/shared/components/base/BrandMark.vue'
@@ -40,30 +41,38 @@ const loading = ref(false)
 const failure = ref('')
 const actionFailure = ref('')
 const actionLoading = ref(false)
-const rejectOpen = ref(false)
-const rejectReason = ref('')
 const activeDialog = ref<'orders' | 'rules' | null>(null)
 const isBuyer = computed(() => Boolean(order.value && auth.user?.id === order.value.buyerId))
 const isSeller = computed(() => Boolean(order.value && auth.user?.id === order.value.sellerId))
 const statusLabels: Record<string, string> = {
   PENDING_PAYMENT: '待支付',
-  PAID_WAITING_SELLER: '待卖家接单',
   WAITING_HANDOVER: '待交付',
-  RECEIVED: '已收货',
   COMPLETED: '已完成',
-  CANCELLED: '已取消',
-  EXPIRED: '已超时',
+  CLOSED: '已关闭',
 }
 const statusColor = computed(() =>
   order.value?.orderStatus === 'COMPLETED'
     ? 'success'
-    : ['CANCELLED', 'EXPIRED'].includes(order.value?.orderStatus || '')
+    : order.value?.orderStatus === 'CLOSED'
       ? 'default'
       : 'processing',
 )
-const idempotencyKey = `pay-${route.params.id}-${crypto.randomUUID()}`
+const {
+  paymentState,
+  paymentLoading,
+  checkingPayment,
+  paymentError,
+  startPayment,
+  refreshPayment,
+  resetPayment,
+} = useAlipayPayment((result) => {
+  if (result.id === order.value?.id) order.value = result
+})
+let loadRevision = 0
 
 async function load(): Promise<void> {
+  const revision = ++loadRevision
+  resetPayment()
   const id = Number(route.params.id)
   if (!Number.isSafeInteger(id) || id <= 0) {
     order.value = null
@@ -73,46 +82,45 @@ async function load(): Promise<void> {
   loading.value = true
   failure.value = ''
   try {
-    order.value = await orderApi.detail(id)
+    const result = await paymentApi.status(id)
+    if (revision === loadRevision) order.value = result
   } catch (error) {
-    failure.value = normalizeError(error).message
-    order.value = null
+    if (revision === loadRevision) {
+      failure.value = normalizeError(error).message
+      order.value = null
+    }
   } finally {
-    loading.value = false
+    if (revision === loadRevision) loading.value = false
   }
 }
 
-async function runAction(
-  action: 'pay' | 'cancel' | 'accept' | 'receive' | 'complete' | 'reject',
-): Promise<void> {
-  if (!order.value || actionLoading.value) return
+function pay(): void {
+  if (!order.value || !isBuyer.value || actionLoading.value) return
+  void startPayment(order.value.id)
+}
+async function runAction(action: 'cancel' | 'complete'): Promise<void> {
+  if (!order.value || actionLoading.value || paymentLoading.value || checkingPayment.value) return
   actionLoading.value = true
   actionFailure.value = ''
+  const currentId = order.value.id
   try {
-    const id = order.value.id
-    const next =
-      action === 'pay'
-        ? await orderApi.pay(id, idempotencyKey)
-        : action === 'cancel'
-          ? await orderApi.cancel(id)
-          : action === 'accept'
-            ? await orderApi.accept(id)
-            : action === 'receive'
-              ? await orderApi.receive(id)
-              : action === 'complete'
-                ? await orderApi.complete(id)
-                : await orderApi.reject(id, rejectReason.value.trim())
-    order.value = next
-    rejectOpen.value = false
-    rejectReason.value = ''
+    const result =
+      action === 'cancel' ? await orderApi.cancel(currentId) : await orderApi.complete(currentId)
+    if (order.value?.id === currentId) {
+      resetPayment()
+      order.value = result
+    }
   } catch (error) {
-    actionFailure.value = normalizeError(error).message
+    if (order.value?.id === currentId) actionFailure.value = normalizeError(error).message
   } finally {
     actionLoading.value = false
   }
 }
-
-onMounted(() => void load())
+watch(
+  () => route.params.id,
+  () => void load(),
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -128,7 +136,9 @@ onMounted(() => void load())
     <div class="order-workspace">
       <header class="order-toolbar">
         <div class="toolbar-inner">
-          <Button type="text" @click="router.push({ name: ROUTE_NAMES.orders })"
+          <Button
+            type="text"
+            @click="router.push({ name: ROUTE_NAMES.account, query: { panel: 'orders' } })"
             ><ArrowLeftOutlined />返回订单列表</Button
           >
           <div class="toolbar-actions">
@@ -170,18 +180,20 @@ onMounted(() => void load())
           />
           <Card class="order-card" :bordered="false">
             <h2>商品快照</h2>
-            <h3>{{ order.snapshotTitle || '商品快照' }}</h3>
-            <p class="description">{{ order.snapshotDescription || '下单时未提供描述。' }}</p>
+            <h3>{{ order.snapshot?.title || order.itemTitle || '商品快照' }}</h3>
+            <p class="description">
+              {{ order.snapshot?.description || order.itemDescription || '下单时未提供描述。' }}
+            </p>
             <Descriptions :column="1" bordered size="small">
               <DescriptionsItem label="订单编号">{{ order.orderNo }}</DescriptionsItem>
               <DescriptionsItem label="商品编号">{{ order.itemId }}</DescriptionsItem>
               <DescriptionsItem label="成交价格"
                 ><strong class="price"
-                  >¥{{ Number(order.dealPrice).toFixed(2) }}</strong
+                  >¥{{ Number(order.orderAmount).toFixed(2) }}</strong
                 ></DescriptionsItem
               >
               <DescriptionsItem label="商品成色">{{
-                order.snapshotConditionLevel || '未提供'
+                conditionLabel(order.snapshot?.conditionLevel || '') || '未提供'
               }}</DescriptionsItem>
               <DescriptionsItem label="交易方式">校内面交</DescriptionsItem>
               <DescriptionsItem label="支付状态">{{ order.paymentStatus }}</DescriptionsItem>
@@ -195,55 +207,51 @@ onMounted(() => void load())
                 isBuyer ? '我是买家' : isSeller ? '我是卖家' : '交易参与方'
               }}
             </p>
-            <div
-              v-if="
-                (isBuyer && order.orderStatus === 'PENDING_PAYMENT') ||
-                (isSeller && order.orderStatus === 'PAID_WAITING_SELLER') ||
-                (isBuyer && ['WAITING_HANDOVER', 'RECEIVED'].includes(order.orderStatus))
-              "
-              class="order-actions"
-            >
+            <PaymentFeedback
+              v-if="paymentState !== 'idle' || paymentError"
+              :state="paymentState"
+              :checking="checkingPayment"
+              :error="paymentError"
+              @check="refreshPayment"
+            />
+            <div class="order-actions">
+              <Button
+                :loading="loading"
+                :disabled="actionLoading || paymentLoading || checkingPayment"
+                @click="load"
+                ><ReloadOutlined />刷新状态</Button
+              >
               <Button
                 v-if="isBuyer && order.orderStatus === 'PENDING_PAYMENT'"
                 danger
                 :loading="actionLoading"
+                :disabled="paymentLoading || checkingPayment"
                 @click="runAction('cancel')"
                 ><CloseCircleOutlined />取消订单</Button
               >
               <Button
-                v-if="isSeller && order.orderStatus === 'PAID_WAITING_SELLER'"
-                danger
-                :loading="actionLoading"
-                @click="rejectOpen = true"
-                ><CloseCircleOutlined />拒绝订单</Button
-              >
-              <Button
-                v-if="isSeller && order.orderStatus === 'PAID_WAITING_SELLER'"
+                v-if="
+                  isBuyer &&
+                  order.orderStatus === 'PENDING_PAYMENT' &&
+                  order.paymentStatus === 'UNPAID'
+                "
                 type="primary"
-                :loading="actionLoading"
-                @click="runAction('accept')"
-                ><CheckCircleOutlined />接受订单</Button
+                :loading="paymentLoading"
+                :disabled="actionLoading || checkingPayment"
+                @click="pay"
+                ><CreditCardOutlined />前往沙箱支付</Button
               >
               <Button
-                v-if="isBuyer && order.orderStatus === 'PENDING_PAYMENT'"
-                type="primary"
-                :loading="actionLoading"
-                @click="runAction('pay')"
-                ><CreditCardOutlined />模拟支付</Button
-              >
-              <Button
-                v-if="isBuyer && order.orderStatus === 'WAITING_HANDOVER'"
-                type="primary"
-                :loading="actionLoading"
-                @click="runAction('receive')"
-                ><CheckCircleOutlined />确认收货</Button
-              >
-              <Button
-                v-if="isBuyer && order.orderStatus === 'RECEIVED'"
+                v-if="
+                  isBuyer &&
+                  order.orderStatus === 'WAITING_HANDOVER' &&
+                  order.paymentStatus === 'PAID' &&
+                  order.refundStatus === 'NONE'
+                "
                 type="primary"
                 :loading="actionLoading"
                 @click="runAction('complete')"
-                ><CheckCircleOutlined />完成订单</Button
+                ><CheckCircleOutlined />确认完成交易</Button
               >
             </div>
           </Card>
@@ -252,23 +260,6 @@ onMounted(() => void load())
       </main>
     </div>
     <MarketActionDialog :action="activeDialog" @close="activeDialog = null" />
-    <Modal
-      v-model:open="rejectOpen"
-      title="拒绝订单"
-      ok-text="确认拒绝"
-      cancel-text="取消"
-      :confirm-loading="actionLoading"
-      :ok-button-props="{ disabled: !rejectReason.trim() || rejectReason.trim().length > 500 }"
-      @ok="runAction('reject')"
-    >
-      <Input.TextArea
-        v-model:value="rejectReason"
-        :maxlength="500"
-        show-count
-        :rows="4"
-        placeholder="请填写拒绝原因"
-      />
-    </Modal>
   </div>
 </template>
 

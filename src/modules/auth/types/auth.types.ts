@@ -25,6 +25,12 @@ export interface RegisterFormValues {
   code: string
 }
 
+export interface PasswordChangeValues {
+  phone: string
+  code: string
+  newPassword: string
+}
+
 export interface AuthFeedback {
   type: 'success' | 'error' | 'warning'
   message: string

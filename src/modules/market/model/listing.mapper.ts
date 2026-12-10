@@ -8,20 +8,20 @@ export function toMyListing(dto: MyItemDto): MyListing {
     title: dto.title,
     price: Number(dto.price),
     condition: dto.conditionLevel,
-    location: dto.meetupLocation,
+    location: dto.meetupLocation ?? '',
     image: itemImageUrl(dto.imageUrls[0] || ''),
     status:
-      dto.itemStatus === 'SOLD'
+      dto.status === 'SOLD'
         ? 'sold'
-        : dto.auditStatus === 'REJECTED'
+        : dto.status === 'REJECTED'
           ? 'rejected'
-          : dto.auditStatus === 'PENDING'
+          : dto.status === 'PENDING_REVIEW'
             ? 'pending'
-            : dto.itemStatus === 'ON_SALE'
+            : dto.status === 'ON_SALE'
               ? 'on-sale'
               : 'off-shelf',
     rejectionReason: dto.rejectionReason || undefined,
-    views: dto.viewCount,
-    favorites: dto.favoriteCount,
+    views: dto.viewCount ?? undefined,
+    favorites: dto.favoriteCount ?? undefined,
   }
 }

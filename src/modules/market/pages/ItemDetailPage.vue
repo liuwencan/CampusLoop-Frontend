@@ -1,6 +1,12 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
+import { computed } from 'vue'
+import {
+  RouterLink,
+  onBeforeRouteLeave,
+  onBeforeRouteUpdate,
+  useRoute,
+  useRouter,
+} from 'vue-router'
 import {
   Alert,
   Avatar,
@@ -18,27 +24,25 @@ import {
   EyeOutlined,
   HeartFilled,
   HeartOutlined,
+  MessageOutlined,
   PlusCircleOutlined,
-  SafetyCertificateOutlined,
   SwapOutlined,
 } from '@ant-design/icons-vue'
 import { useAuthStore } from '@/modules/auth'
+import { useChatStore } from '@/modules/messages'
 import { ROUTE_NAMES } from '@/shared/constants/routes'
 import BrandMark from '@/shared/components/base/BrandMark.vue'
-import MarketSidebar from '@/modules/market/components/MarketSidebar.vue'
-import MarketActionDialog from '@/modules/market/components/MarketActionDialog.vue'
 import ItemImageGallery from '@/modules/market/components/ItemImageGallery.vue'
 import ItemPurchaseDialog from '@/modules/market/components/ItemPurchaseDialog.vue'
 import MarketUserMenu from '@/modules/market/components/MarketUserMenu.vue'
 import { useItemDetail } from '@/modules/market/composables/useItemDetail'
-import type { MarketView } from '@/modules/market/types/market.types'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const chat = useChatStore()
 const id = computed(() => String(route.params.id ?? ''))
 const demo = computed(() => route.name === ROUTE_NAMES.demoItemDetail)
-const activeDialog = ref<'orders' | 'rules' | null>(null)
 const {
   item,
   loading,
@@ -57,6 +61,12 @@ const {
   toggleFavorite,
   openPurchase,
   submitOrder,
+  retryPayment,
+  paymentState,
+  paymentLoading,
+  checkingPayment,
+  paymentError,
+  refreshPayment,
 } = useItemDetail(id, demo)
 const accountTarget = computed(() => ({
   name: auth.isAuthenticated ? ROUTE_NAMES.account : ROUTE_NAMES.login,
@@ -65,8 +75,26 @@ const accountTarget = computed(() => ({
 const canRequestPurchase = computed(
   () => item.value?.onSale && item.value.approved && !createdOrder.value,
 )
-function navigateMarket(view: MarketView): void {
-  void router.push({ name: ROUTE_NAMES.market, query: view === 'market' ? {} : { view } })
+const isOwnItem = computed(
+  () => !!item.value && !item.value.demo && auth.user?.id === item.value.sellerId,
+)
+const sellerTarget = computed(() => {
+  if (!item.value || item.value.demo) return null
+  return isOwnItem.value
+    ? { name: ROUTE_NAMES.account }
+    : { name: ROUTE_NAMES.sellerProfile, params: { sellerId: item.value.sellerId } }
+})
+async function contactSeller(): Promise<void> {
+  if (!item.value || item.value.demo || isOwnItem.value || chat.opening) return
+  if (!auth.isAuthenticated) {
+    await router.push(accountTarget.value)
+    return
+  }
+  const conversationId = await chat.openItem(item.value.id)
+  if (conversationId) await router.push({ name: ROUTE_NAMES.messages, params: { conversationId } })
+}
+function navigateMarket(): void {
+  void router.push({ name: ROUTE_NAMES.market })
 }
 function buy(): void {
   if (createdOrder.value) {
@@ -86,37 +114,23 @@ function favorite(): void {
   }
   void toggleFavorite()
 }
-onBeforeRouteLeave(() => !submitting.value)
-onBeforeRouteUpdate(() => !submitting.value)
+onBeforeRouteLeave(() => !submitting.value && !paymentLoading.value)
+onBeforeRouteUpdate(() => !submitting.value && !paymentLoading.value)
 </script>
 
 <template>
   <div class="detail-layout">
     <a class="skip-link" href="#detail-content">跳到商品详情</a>
-    <div class="mobile-brand">
-      <RouterLink :to="{ name: ROUTE_NAMES.market }"><BrandMark compact /></RouterLink>
-    </div>
-    <MarketSidebar view="market" @navigate="navigateMarket" @action="activeDialog = $event" />
     <div class="detail-workspace">
       <header class="detail-toolbar">
         <div class="toolbar-inner">
-          <div class="toolbar-context">
-            <RouterLink :to="{ name: ROUTE_NAMES.market }"
-              ><Button type="text" class="back-button"
-                ><ArrowLeftOutlined />返回市场</Button
-              ></RouterLink
-            >
-            <Breadcrumb class="detail-breadcrumb"
-              ><BreadcrumbItem
-                ><RouterLink :to="{ name: ROUTE_NAMES.market }"
-                  >市场首页</RouterLink
-                ></BreadcrumbItem
-              ><BreadcrumbItem>{{ item?.categoryLabel || '商品详情' }}</BreadcrumbItem
-              ><BreadcrumbItem v-if="item"
-                ><span :title="item.title">{{ item.title }}</span></BreadcrumbItem
-              ></Breadcrumb
-            >
-          </div>
+          <RouterLink
+            class="brand-link"
+            :to="{ name: ROUTE_NAMES.market }"
+            aria-label="CampusLoop 市场首页"
+          >
+            <BrandMark compact hide-tagline />
+          </RouterLink>
           <div class="toolbar-actions">
             <RouterLink :to="{ name: ROUTE_NAMES.publish }"
               ><Button type="primary"
@@ -127,6 +141,21 @@ onBeforeRouteUpdate(() => !submitting.value)
         </div>
       </header>
       <main id="detail-content" class="detail-content" tabindex="-1">
+        <nav class="detail-navigation" aria-label="商品详情导航">
+          <RouterLink :to="{ name: ROUTE_NAMES.market }"
+            ><Button type="text" class="back-button"
+              ><ArrowLeftOutlined />返回市场</Button
+            ></RouterLink
+          >
+          <Breadcrumb class="detail-breadcrumb"
+            ><BreadcrumbItem
+              ><RouterLink :to="{ name: ROUTE_NAMES.market }">市场首页</RouterLink></BreadcrumbItem
+            ><BreadcrumbItem>{{ item?.categoryLabel || '商品详情' }}</BreadcrumbItem
+            ><BreadcrumbItem v-if="item"
+              ><span :title="item.title">{{ item.title }}</span></BreadcrumbItem
+            ></Breadcrumb
+          >
+        </nav>
         <div v-if="loading" class="loading-panel" role="status" aria-label="正在加载商品详情">
           <Skeleton active :paragraph="{ rows: 10 }" />
         </div>
@@ -136,7 +165,7 @@ onBeforeRouteUpdate(() => !submitting.value)
           title="商品不存在或已下架"
           sub-title="这件商品暂时无法查看，去市场看看其他好物吧。"
           ><template #extra
-            ><Button type="primary" @click="navigateMarket('market')">返回市场</Button></template
+            ><Button type="primary" @click="navigateMarket">返回市场</Button></template
           ></Result
         >
         <Result v-else-if="failure" status="error" title="商品加载失败" :sub-title="failure"
@@ -158,14 +187,17 @@ onBeforeRouteUpdate(() => !submitting.value)
               <div class="item-tags">
                 <Tag :color="item.onSale ? 'success' : 'default'">{{
                   item.onSale ? '在售' : '已下架 / 已售出'
-                }}</Tag><Tag v-if="item.approved" color="processing">审核通过</Tag
-                ><Tag>{{ item.categoryLabel }}</Tag>
+                }}</Tag><Tag>{{ item.categoryLabel }}</Tag>
               </div>
               <div>
                 <h1 id="item-title">{{ item.title }}</h1>
                 <div class="price-row">
                   <strong>¥{{ item.price.toFixed(2) }}</strong
                   ><Tag>{{ item.condition }}</Tag>
+                </div>
+                <div v-if="!item.demo" class="item-stats" aria-label="商品浏览与收藏统计">
+                  <span><EyeOutlined />浏览 {{ item.viewCount ?? '—' }}</span>
+                  <span><HeartOutlined />收藏 {{ item.favoriteCount ?? '—' }}</span>
                 </div>
               </div>
               <dl class="item-metadata">
@@ -178,28 +210,52 @@ onBeforeRouteUpdate(() => !submitting.value)
                   <dd>仅支持校内面交</dd>
                 </div>
                 <div>
-                  <dt><EyeOutlined />联系方式</dt>
-                  <dd>
-                    {{
-                      item.contactVisibility === 'PARTICIPANTS' ? '仅交易双方可见' : '下单后可见'
-                    }}
-                  </dd>
-                </div>
-                <div>
                   <dt><ClockCircleOutlined />发布时间</dt>
                   <dd class="published-time">{{ item.publishedAt || '暂未提供' }}</dd>
                 </div>
+                <div class="item-description">
+                  <dt>商品描述</dt>
+                  <dd>{{ item.description || '卖家暂未填写商品描述。' }}</dd>
+                </div>
               </dl>
               <div class="seller-card">
-                <Avatar :size="40" class="seller-avatar">{{ item.demo ? '林' : '卖' }}</Avatar>
-                <div class="seller-summary">
-                  <strong>{{ item.sellerName }}</strong>
-                  <p v-if="item.sellerVerified">
-                    <SafetyCertificateOutlined />校园身份已认证<span>·</span>实名已认证
-                  </p>
-                  <p v-else class="seller-unverified">卖家认证信息暂未提供</p>
-                </div>
+                <component
+                  :is="sellerTarget ? RouterLink : 'div'"
+                  v-bind="
+                    sellerTarget
+                      ? { to: sellerTarget, 'aria-label': `查看${item.sellerName}的主页` }
+                      : {}
+                  "
+                  class="seller-profile-link"
+                >
+                  <Avatar
+                    :key="`${item.sellerId}-${item.sellerAvatarUrl}`"
+                    :size="40"
+                    :src="item.sellerAvatarUrl || undefined"
+                    :alt="`${item.sellerName}的头像`"
+                    class="seller-avatar"
+                    >{{ Array.from(item.sellerName)[0] || '卖' }}</Avatar
+                  >
+                  <div class="seller-summary">
+                    <strong>{{ item.sellerName }}</strong>
+                  </div>
+                </component>
+                <Button
+                  class="seller-chat-button"
+                  :disabled="isOwnItem || item.demo || !item.onSale"
+                  :loading="chat.opening"
+                  :title="
+                    item.demo
+                      ? '示例商品无法发起真实咨询'
+                      : isOwnItem
+                        ? '不能与自己发起聊天'
+                        : '与卖家聊一聊'
+                  "
+                  @click="contactSeller"
+                  ><MessageOutlined />聊一聊</Button
+                >
               </div>
+              <Alert v-if="chat.actionError" type="error" show-icon :message="chat.actionError" />
               <Alert
                 v-if="actionError && !purchaseOpen"
                 type="error"
@@ -235,16 +291,16 @@ onBeforeRouteUpdate(() => !submitting.value)
                   "
                   @click="buy"
                   >{{
-                    createdOrder ? '查看下单结果' : !canRequestPurchase ? '暂不可购买' : '立即购买'
+                    createdOrder
+                      ? '查看订单与支付'
+                      : !canRequestPurchase
+                        ? '暂不可购买'
+                        : '立即购买'
                   }}</Button
                 >
               </div>
             </section>
           </div>
-          <section class="description-card" aria-labelledby="description-title">
-            <h2 id="description-title">商品描述</h2>
-            <p>{{ item.description || '卖家暂未填写商品描述。' }}</p>
-          </section>
           <ItemPurchaseDialog
             :open="purchaseOpen"
             :item="item"
@@ -252,55 +308,63 @@ onBeforeRouteUpdate(() => !submitting.value)
             :submitting="submitting"
             :failure="actionError"
             :order="createdOrder"
+            :payment-state="paymentState"
+            :payment-loading="paymentLoading"
+            :checking-payment="checkingPayment"
+            :payment-error="paymentError"
             :blocked="purchaseBlock"
             @update:location="location = $event"
             @close="purchaseOpen = false"
             @submit="submitOrder"
+            @pay="retryPayment"
+            @check-payment="refreshPayment"
           />
         </template>
       </main>
     </div>
-    <MarketActionDialog :action="activeDialog" @close="activeDialog = null" />
   </div>
 </template>
 
 <style scoped>
 .detail-layout {
-  display: grid;
-  grid-template-columns: 216px minmax(0, 1fr);
   min-height: 100dvh;
 }
 .detail-workspace {
   min-width: 0;
-}
-.mobile-brand {
-  display: none;
 }
 .detail-toolbar {
   position: sticky;
   top: 0;
   z-index: 10;
   border-bottom: 1px solid var(--color-border-soft);
-  background: var(--color-background);
+  background: var(--color-surface);
 }
 .toolbar-inner {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
   gap: 24px;
+  max-width: 1600px;
+  min-height: 72px;
+  margin: 0 auto;
   padding: 12px 24px;
 }
-.toolbar-context {
+.brand-link {
+  color: var(--color-text);
+  text-decoration: none;
+}
+.detail-navigation {
   display: flex;
   align-items: center;
   gap: 12px;
   min-width: 0;
+  margin-bottom: 20px;
 }
 .back-button {
   background: var(--color-surface-low);
   font-size: 13px;
 }
-.toolbar-context > a {
+.detail-navigation > a {
   flex-shrink: 0;
 }
 .detail-breadcrumb {
@@ -333,6 +397,7 @@ onBeforeRouteUpdate(() => !submitting.value)
 }
 .detail-content {
   width: 100%;
+  max-width: 1600px;
   margin: 0 auto;
   padding: 24px;
 }
@@ -343,11 +408,10 @@ onBeforeRouteUpdate(() => !submitting.value)
 .detail-grid {
   display: grid;
   grid-template-columns: minmax(0, 7fr) minmax(320px, 5fr);
-  align-items: start;
+  align-items: stretch;
   gap: 32px;
 }
-.detail-card,
-.description-card {
+.detail-card {
   border: 1px solid var(--color-border-soft);
   border-radius: 16px;
   background: var(--color-surface);
@@ -370,7 +434,7 @@ onBeforeRouteUpdate(() => !submitting.value)
   border-radius: 20px;
   font-size: 11px;
 }
-.item-tags .ant-tag:not(.ant-tag-success):not(.ant-tag-processing),
+.item-tags .ant-tag:not(.ant-tag-success),
 .price-row .ant-tag {
   background: var(--color-surface-low);
   color: var(--color-text-secondary);
@@ -400,7 +464,20 @@ h1 {
   margin: 0;
   padding: 18px 16px;
   border-radius: 12px;
-  background: var(--color-surface-low);
+  background: var(--color-surface);
+}
+.item-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  margin-top: 10px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+.item-stats > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 .item-metadata > div {
   display: flex;
@@ -439,28 +516,37 @@ dd {
   color: var(--color-primary);
   font-weight: 600;
 }
-.seller-summary {
+.seller-profile-link {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
   min-width: 0;
+  color: var(--color-text);
+  text-decoration: none;
+  border-radius: 8px;
+}
+a.seller-profile-link:hover,
+a.seller-profile-link:focus-visible {
+  color: var(--color-primary);
+}
+a.seller-profile-link:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 4px;
+}
+.seller-summary {
+  flex: 1;
+  min-width: 0;
+}
+.seller-chat-button {
+  flex-shrink: 0;
+  box-shadow: none;
+  font-size: 13px;
 }
 .seller-summary > strong {
   display: block;
   font-size: 14px;
   overflow-wrap: anywhere;
-}
-.seller-summary p {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px;
-  margin-top: 5px;
-  color: var(--color-primary);
-  font-size: 11px;
-}
-.seller-summary .seller-unverified {
-  color: var(--color-text-secondary);
-}
-.seller-summary p > span {
-  margin-inline: 3px;
 }
 .item-actions {
   display: flex;
@@ -485,20 +571,20 @@ dd {
 .purchase-hint a {
   margin-left: 8px;
 }
-.description-card {
-  margin-top: 24px;
-  padding: 24px;
+.item-metadata > .item-description {
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border-soft);
 }
-h2 {
-  margin-bottom: 14px;
-  font-size: 18px;
+.item-description dt {
+  color: var(--color-text);
+  font-size: 13px;
   font-weight: 600;
 }
-.description-card p {
-  max-width: 68ch;
+.item-description dd {
+  text-align: left;
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font-size: 14px;
   line-height: 1.8;
 }
 .loading-panel {
@@ -518,9 +604,6 @@ h2 {
   top: 8px;
 }
 @media (max-width: 1150px) {
-  .detail-layout {
-    grid-template-columns: 200px minmax(0, 1fr);
-  }
   .detail-breadcrumb {
     display: none;
   }
@@ -541,22 +624,14 @@ h2 {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+@media (min-width: 951px) {
+  .item-actions {
+    margin-top: auto;
+  }
+}
 @media (max-width: 767px) {
-  .detail-layout {
-    display: flex;
-    flex-direction: column;
-  }
-  .mobile-brand {
-    display: block;
-    padding: 16px 20px 12px;
-    background: var(--color-surface);
-  }
-  .mobile-brand a {
-    color: var(--color-text);
-    text-decoration: none;
-  }
   .toolbar-inner {
-    flex-wrap: wrap;
+    grid-template-columns: minmax(0, 1fr) auto;
     padding: 12px 16px;
     gap: 12px;
   }
@@ -577,8 +652,7 @@ h2 {
     grid-template-columns: minmax(0, 1fr);
     gap: 20px;
   }
-  .detail-card,
-  .description-card {
+  .detail-card {
     padding: 20px;
   }
   h1 {

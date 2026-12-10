@@ -1,11 +1,69 @@
+# 依赖和包管理器本地缓存（package-lock.json 应提交）
 node_modules/
+.npm/
+.pnpm-store/
+
+# Vite 构建产物、工具缓存和 TypeScript 增量编译文件
 dist/
+dist-ssr/
+.vite/
+.vite-temp/
+.cache/
+*.tsbuildinfo
+.eslintcache
+.stylelintcache
+.prettiercache
+
+# 测试覆盖率和测试报告
 coverage/
+.nyc_output/
+test-results/
+playwright-report/
+
+# 本地环境配置（保留不含密钥的环境变量模板）
 .env
 .env.*
 !.env.example
 *.local
-.DS_Store
+
+# 私钥和本地证书
+*.key
+*.pem
+*.p12
+*.pfx
+
+# 日志和运行时文件
+logs/
 *.log
+*.log.*
+*.pid
+*.pid.lock
+*.seed
+report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
+
+# 编辑器个人设置（保留团队推荐扩展）
 .vscode/*
 !.vscode/extensions.json
+.idea/
+*.suo
+*.user
+*.code-workspace
+*.swp
+*.swo
+*~
+.history/
+
+# 临时文件
+tmp/
+temp/
+*.tmp
+*.temp
+
+# Windows / macOS 系统文件
+.DS_Store
+._*
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/

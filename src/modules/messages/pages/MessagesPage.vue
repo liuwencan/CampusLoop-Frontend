@@ -1,0 +1,311 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, reactive, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { Alert, Button, Empty, Spin } from 'ant-design-vue'
+import { ArrowLeftOutlined } from '@ant-design/icons-vue'
+import { useAuthStore } from '@/modules/auth'
+import { MarketUserMenu } from '@/modules/market'
+import BrandMark from '@/shared/components/base/BrandMark.vue'
+import { ROUTE_NAMES } from '@/shared/constants/routes'
+import ConversationList from '@/modules/messages/components/ConversationList.vue'
+import ChatPanel from '@/modules/messages/components/ChatPanel.vue'
+import { useChatStore } from '@/modules/messages/stores/chat.store'
+import { useChatImageUpload } from '@/modules/messages/composables/useChatImageUpload'
+
+const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
+const chat = useChatStore()
+const imageUpload = useChatImageUpload()
+const connectionLabel = computed(() =>
+  chat.connection === 'connected'
+    ? '商品咨询'
+    : chat.connection === 'connecting'
+      ? '正在连接…'
+      : '连接恢复中，可继续发送消息',
+)
+const drafts = reactive<Record<string, string>>({})
+const routeId = computed(() =>
+  typeof route.params.conversationId === 'string' ? route.params.conversationId : '',
+)
+const selected = computed(() => chat.conversations.find((item) => item.id === routeId.value))
+const draft = computed({
+  get: () => (selected.value ? (drafts[selected.value.id] ?? '') : ''),
+  set: (value: string) => {
+    if (selected.value) drafts[selected.value.id] = value
+  },
+})
+watch(
+  routeId,
+  (id) => {
+    if (id) void chat.loadConversation(id)
+  },
+  { immediate: true },
+)
+watch(
+  () => auth.user?.id,
+  () => {
+    for (const key of Object.keys(drafts)) delete drafts[key]
+  },
+)
+function selectConversation(id: string): void {
+  void router.push({ name: ROUTE_NAMES.messages, params: { conversationId: id } })
+}
+function backToList(): void {
+  void router.push({ name: ROUTE_NAMES.messages })
+}
+function send(): void {
+  if (selected.value && chat.send(selected.value.id, { type: 'TEXT', text: draft.value }))
+    draft.value = ''
+}
+function shareProduct(): void {
+  if (selected.value) chat.send(selected.value.id, { type: 'ITEM' })
+}
+let readTimer: ReturnType<typeof setTimeout> | undefined
+function markVisible(messageId: number): void {
+  clearTimeout(readTimer)
+  const id = routeId.value
+  readTimer = setTimeout(() => {
+    if (routeId.value === id && document.visibilityState === 'visible')
+      void chat.markVisibleRead(id, messageId)
+  }, 250)
+}
+function onVisibility(): void {
+  if (document.visibilityState === 'visible') void chat.synchronize()
+}
+onMounted(() => {
+  void chat.refreshList()
+  chat.startRealtime()
+  document.addEventListener('visibilitychange', onVisibility)
+})
+onBeforeUnmount(() => {
+  clearTimeout(readTimer)
+  chat.stopRealtime()
+  document.removeEventListener('visibilitychange', onVisibility)
+})
+</script>
+
+<template>
+  <div class="messages-page">
+    <a class="skip-link" href="#message-workspace">跳到消息中心</a>
+    <header class="messages-header">
+      <div class="header-inner">
+        <RouterLink
+          class="brand-link"
+          :to="{ name: ROUTE_NAMES.market }"
+          aria-label="CampusLoop 市场首页"
+          ><BrandMark compact hide-tagline
+        /></RouterLink>
+        <div class="header-divider" />
+        <span class="header-title">消息中心</span>
+        <nav aria-label="页面导航">
+          <RouterLink :to="{ name: ROUTE_NAMES.market }"
+            ><ArrowLeftOutlined /><span>返回市场</span></RouterLink
+          ><MarketUserMenu />
+        </nav>
+      </div>
+    </header>
+    <main class="messages-main">
+      <div
+        id="message-workspace"
+        class="message-workspace"
+        :class="{ 'mobile-chat-open': !!routeId }"
+        tabindex="-1"
+      >
+        <ConversationList
+          :conversations="chat.conversations"
+          :selected-id="selected?.id"
+          :unread-count="chat.unreadCount"
+          :loading="chat.loading"
+          :has-more="chat.hasMoreConversations"
+          :failure="chat.listError"
+          @select="selectConversation"
+          @refresh="chat.refreshList()"
+          @load-more="chat.refreshList(true)"
+        />
+        <ChatPanel
+          v-if="selected"
+          :key="selected.id"
+          v-model:draft="draft"
+          :conversation="selected"
+          :self-name="auth.user?.displayName || '我'"
+          :loading="!!chat.loadingMessages[routeId]"
+          :failure="chat.messageErrors[routeId] || ''"
+          :uploading="imageUpload.uploading.value"
+          :connection-label="connectionLabel"
+          @back="backToList"
+          @send="send"
+          @share-product="shareProduct"
+          @retry="chat.retry"
+          @reload="chat.loadConversation(routeId)"
+          @load-older="chat.loadOlder(routeId)"
+          @visible="markVisible"
+          @image="imageUpload.upload(routeId, $event)"
+        />
+        <section v-else class="empty-chat">
+          <Spin v-if="chat.loadingMessages[routeId]" />
+          <Alert
+            v-else-if="chat.messageErrors[routeId]"
+            :message="chat.messageErrors[routeId]"
+            type="error"
+            show-icon
+            ><template #action
+              ><Button @click="chat.loadConversation(routeId)">重试</Button></template
+            ></Alert
+          >
+          <Empty v-else description="选择一个会话，继续和同学聊聊吧" />
+          <Button v-if="routeId" @click="backToList">返回会话列表</Button>
+        </section>
+      </div>
+      <Alert
+        v-if="chat.actionError"
+        :message="chat.actionError"
+        type="error"
+        closable
+        @close="chat.actionError = ''"
+      />
+      <Alert
+        v-if="imageUpload.failure.value"
+        :message="imageUpload.failure.value"
+        type="error"
+        closable
+        @close="imageUpload.failure.value = ''"
+      />
+    </main>
+  </div>
+</template>
+
+<style scoped>
+.messages-page {
+  min-height: 100dvh;
+  background: var(--color-background);
+}
+.messages-header {
+  border-bottom: 1px solid var(--color-border-soft);
+  background: var(--color-surface);
+}
+.header-inner {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  width: min(1360px, calc(100% - 64px));
+  min-height: 76px;
+  margin: auto;
+}
+.brand-link {
+  color: var(--color-text);
+  text-decoration: none;
+}
+.header-divider {
+  height: 23px;
+  width: 1px;
+  background: var(--color-border);
+}
+.header-title {
+  color: var(--color-text-secondary);
+  font-size: 14px;
+}
+.header-inner nav {
+  display: flex;
+  align-items: center;
+  gap: 25px;
+  margin-left: auto;
+}
+.header-inner nav > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  text-decoration: none;
+}
+.header-inner nav > a:hover {
+  color: var(--color-primary);
+}
+.messages-main {
+  width: min(1360px, calc(100% - 64px));
+  margin: auto;
+  padding: 12px 0;
+}
+.message-workspace {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  height: clamp(590px, calc(100dvh - 100px), 900px);
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border-soft);
+  border-radius: 16px;
+  background: var(--color-surface);
+  box-shadow: 0 8px 40px var(--color-card-shadow);
+}
+.empty-chat {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 16px;
+  padding: 30px;
+}
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 16px;
+  z-index: 100;
+  padding: 8px 16px;
+  background: var(--color-surface);
+}
+.skip-link:focus {
+  top: 8px;
+}
+@media (max-width: 1100px) and (min-width: 768px) {
+  .message-workspace {
+    grid-template-columns: 275px minmax(0, 1fr);
+  }
+  .header-inner,
+  .messages-main {
+    width: calc(100% - 40px);
+  }
+}
+@media (max-width: 767px) {
+  .header-inner {
+    width: calc(100% - 28px);
+    min-height: 64px;
+    gap: 12px;
+  }
+  .header-inner nav {
+    gap: 12px;
+  }
+  .header-divider,
+  .header-title,
+  .header-inner nav > a span {
+    display: none;
+  }
+  .messages-main {
+    width: 100%;
+    padding: 0;
+  }
+  .message-workspace {
+    display: flex;
+    height: calc(100dvh - 65px);
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .message-workspace > :deep(.conversation-list) {
+    width: 100%;
+  }
+  .message-workspace > :deep(.chat-panel),
+  .empty-chat {
+    display: none;
+  }
+  .mobile-chat-open > :deep(.conversation-list) {
+    display: none;
+  }
+  .mobile-chat-open > :deep(.chat-panel),
+  .mobile-chat-open > .empty-chat {
+    display: flex;
+    width: 100%;
+  }
+}
+</style>

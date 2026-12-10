@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { Alert, Button, Form, FormItem, Input, Modal, Result } from 'ant-design-vue'
 import type { CreatedOrder, ItemDetail } from '@/modules/market/types/detail.types'
+import { PaymentFeedback, type PaymentState } from '@/modules/payment'
+import { ROUTE_NAMES } from '@/shared/constants/routes'
 
 defineProps<{
   open: boolean
@@ -10,8 +12,18 @@ defineProps<{
   failure: string
   order: CreatedOrder | null
   blocked: string
+  paymentState: PaymentState
+  paymentLoading: boolean
+  checkingPayment: boolean
+  paymentError: string
 }>()
-defineEmits<{ close: []; submit: []; 'update:location': [value: string] }>()
+defineEmits<{
+  close: []
+  submit: []
+  pay: []
+  checkPayment: []
+  'update:location': [value: string]
+}>()
 </script>
 
 <template>
@@ -20,23 +32,47 @@ defineEmits<{ close: []; submit: []; 'update:location': [value: string] }>()
     :title="item.demo ? '下单预览' : '确认下单'"
     :footer="null"
     :width="520"
-    :closable="!submitting"
-    :mask-closable="!submitting"
-    :keyboard="!submitting"
+    :closable="!submitting && !paymentLoading"
+    :mask-closable="!submitting && !paymentLoading"
+    :keyboard="!submitting && !paymentLoading"
     @cancel="$emit('close')"
   >
-    <Result v-if="order" status="success" title="订单已创建" :sub-title="`订单号：${order.number}`">
+    <Result
+      v-if="order"
+      :status="paymentState === 'paid' ? 'success' : 'info'"
+      :title="
+        paymentState === 'paid'
+          ? '支付成功'
+          : paymentState === 'closed'
+            ? '订单已关闭'
+            : '订单已创建'
+      "
+      :sub-title="`订单号：${order.number}`"
+    >
       <template #extra
         ><p class="deadline">
           应付金额：¥{{ order.price.toFixed(2) }}<br />支付截止：{{ order.deadline }}
         </p>
-        <Alert
-          show-icon
-          type="info"
-          message="请在支付截止前完成模拟支付。订单支付页面尚未开放，请保留订单号。"
-        /><Button class="done-button" type="primary" @click="$emit('close')"
-          >知道了</Button
-        ></template
+        <PaymentFeedback
+          :state="paymentState"
+          :checking="checkingPayment"
+          :error="paymentError"
+          @check="$emit('checkPayment')"
+        />
+        <div class="dialog-actions">
+          <RouterLink :to="{ name: ROUTE_NAMES.orderDetail, params: { id: order.id } }"
+            ><Button :disabled="submitting || paymentLoading">查看订单</Button></RouterLink
+          >
+          <Button
+            v-if="paymentState !== 'paid' && paymentState !== 'closed'"
+            type="primary"
+            :loading="paymentLoading"
+            :disabled="submitting || checkingPayment"
+            @click="$emit('pay')"
+            >继续支付</Button
+          >
+          <Button v-else type="primary" @click="$emit('close')">知道了</Button>
+        </div></template
       >
     </Result>
     <template v-else>
@@ -72,12 +108,6 @@ defineEmits<{ close: []; submit: []; 'update:location': [value: string] }>()
           message="当前为示例商品，下单弹窗仅供预览，不会创建订单。"
         />
         <Alert
-          v-else
-          type="warning"
-          show-icon
-          message="提交订单后请在 30 分钟内完成模拟支付，超时未支付订单将自动关闭。"
-        />
-        <Alert
           v-if="failure || blocked"
           class="order-error"
           type="error"
@@ -91,7 +121,9 @@ defineEmits<{ close: []; submit: []; 'update:location': [value: string] }>()
             html-type="submit"
             :loading="submitting"
             :disabled="item.demo || !!blocked"
-            >{{ item.demo ? '示例商品不可下单' : `确认下单（¥${item.price.toFixed(2)}）` }}</Button
+            >{{
+              item.demo ? '示例商品不可下单' : `下单并支付（¥${item.price.toFixed(2)}）`
+            }}</Button
           >
         </div>
       </Form>
@@ -104,7 +136,7 @@ defineEmits<{ close: []; submit: []; 'update:location': [value: string] }>()
   padding: 16px;
   margin: 20px 0;
   border-radius: 12px;
-  background: var(--color-surface-low);
+  background: var(--color-surface);
 }
 .item-snapshot > strong {
   display: block;
@@ -132,7 +164,7 @@ defineEmits<{ close: []; submit: []; 'update:location': [value: string] }>()
   padding: 12px 16px;
   border: 1px solid var(--color-border-soft);
   border-radius: 10px;
-  background: var(--color-surface-low);
+  background: var(--color-surface);
 }
 .trade-method strong {
   color: var(--color-primary);
@@ -153,8 +185,5 @@ defineEmits<{ close: []; submit: []; 'update:location': [value: string] }>()
   color: var(--color-text-secondary);
   line-height: 1.9;
   overflow-wrap: anywhere;
-}
-.done-button {
-  margin-top: 20px;
 }
 </style>

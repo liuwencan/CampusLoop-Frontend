@@ -19,11 +19,9 @@ const dto: BrowseHistoryDto = {
   price: 300,
   conditionLevel: '九五新',
   meetupLocation: '图书馆',
-  contactVisibility: 'PARTICIPANTS',
   imageUrls: [],
   tradeMethod: 'MEETUP',
-  auditStatus: 'APPROVED',
-  itemStatus: 'ON_SALE',
+  status: 'ON_SALE',
 }
 let scope: EffectScope
 let history: ReturnType<typeof useHistory>

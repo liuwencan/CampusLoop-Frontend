@@ -12,6 +12,15 @@ beforeEach(() => {
 afterEach(() => mock.reset())
 
 describe('个人资料接口契约', () => {
+  it('修改密码发送手机号、验证码和新密码，并携带当前令牌', async () => {
+    const payload = { phone: '13800138000', code: '012345', newPassword: ' NewPassword456 ' }
+    mock.onPost('/business/users/me/password').reply((config) => {
+      expect(JSON.parse(config.data as string)).toEqual(payload)
+      expect(config.headers?.Authorization).toBe('Bearer profile-session')
+      return [200, { success: true, data: null }]
+    })
+    await expect(userApi.changePassword(payload)).resolves.toBeNull()
+  })
   it('上传头像使用通用文件接口、avatar 业务类型和当前令牌', async () => {
     const file = new File(['avatar'], 'avatar.png', { type: 'image/png' })
     mock.onPost('/upload/file').reply((config) => {

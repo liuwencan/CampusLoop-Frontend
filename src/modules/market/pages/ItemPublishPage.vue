@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import {
   Alert,
+  AutoComplete,
   Button,
   Form,
   FormItem,
@@ -17,34 +18,26 @@ import {
 import {
   ArrowLeftOutlined,
   ArrowRightOutlined,
-  CheckCircleOutlined,
   ClockCircleOutlined,
   EyeOutlined,
   PlusCircleOutlined,
   SafetyCertificateOutlined,
-  SearchOutlined,
 } from '@ant-design/icons-vue'
 import { useAuthStore, verificationLabel } from '@/modules/auth'
 import BrandMark from '@/shared/components/base/BrandMark.vue'
 import { ROUTE_NAMES } from '@/shared/constants/routes'
-import MarketSidebar from '@/modules/market/components/MarketSidebar.vue'
-import MarketActionDialog from '@/modules/market/components/MarketActionDialog.vue'
 import MarketUserMenu from '@/modules/market/components/MarketUserMenu.vue'
 import PublishImageUploader from '@/modules/market/components/PublishImageUploader.vue'
 import {
-  CONTACT_OPTIONS,
   PUBLISH_CONDITIONS,
   PUBLISH_LIMITS,
   PUBLISH_RULES,
 } from '@/modules/market/constants/publish'
 import { useItemPublish } from '@/modules/market/composables/useItemPublish'
-import type { MarketView } from '@/modules/market/types/market.types'
 
 const auth = useAuthStore()
 const router = useRouter()
 const formRef = ref<FormInstance>()
-const keyword = ref('')
-const activeDialog = ref<'orders' | 'rules' | null>(null)
 const previewOpen = ref(false)
 const {
   form,
@@ -71,22 +64,14 @@ const {
 const certificationTitle = computed(() => {
   if (!auth.isAuthenticated) return '登录并完成双认证后方可提交发布'
   if (auth.user?.accountStatus !== 'ACTIVE') return '当前账号受限，暂时无法发布商品'
-  return eligible.value ? '双认证已通过，可以发布闲置商品' : '需完成双认证后方可提交发布'
+  return '需完成双认证后方可提交发布'
 })
-const certificationDescription = computed(() =>
-  eligible.value
-    ? '你已完成校园身份与实名认证。上传清晰实拍图，提交后由管理员审核上架。'
-    : '为保障校内交易安全，发布商品与上传图片前需同时通过校园身份和实名认证。你可以先填写商品信息。',
-)
 const previewCategory = computed(
   () => categories.value.find((category) => category.value === form.categoryId)?.label,
 )
 
-function navigateMarket(view: MarketView): void {
-  void router.push({ name: ROUTE_NAMES.market, query: view === 'market' ? {} : { view } })
-}
-function searchMarket(): void {
-  void router.push({ name: ROUTE_NAMES.market, query: { keyword: keyword.value.trim() } })
+function navigateMarket(): void {
+  void router.push({ name: ROUTE_NAMES.market })
 }
 function confirmLeave(): Promise<boolean> | boolean {
   if (!dirty.value) return true
@@ -122,27 +107,17 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
 <template>
   <div class="publish-layout">
     <a class="skip-link" href="#publish-content">跳到发布表单</a>
-    <div class="mobile-brand">
-      <RouterLink :to="{ name: ROUTE_NAMES.market }"><BrandMark compact /></RouterLink>
-    </div>
-    <MarketSidebar view="publish" @navigate="navigateMarket" @action="activeDialog = $event" />
     <div class="publish-workspace">
       <header class="publish-toolbar">
         <div class="toolbar-inner">
-          <Input
-            v-model:value="keyword"
-            class="market-search"
-            placeholder="搜索教材、数码、自行车或校内面交地点…"
-            aria-label="搜索商品或校内面交地点"
-            allow-clear
-            @press-enter="searchMarket"
+          <RouterLink
+            class="brand-link"
+            :to="{ name: ROUTE_NAMES.market }"
+            aria-label="CampusLoop 市场首页"
           >
-            <template #prefix><SearchOutlined /></template>
-          </Input>
+            <BrandMark compact />
+          </RouterLink>
           <div class="toolbar-actions">
-            <Button type="primary" @click="router.push({ name: ROUTE_NAMES.publish })"
-              ><PlusCircleOutlined /><span>发布闲置</span></Button
-            >
             <MarketUserMenu />
           </div>
         </div>
@@ -151,7 +126,6 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
         <div class="page-heading">
           <div>
             <h1>发布闲置商品</h1>
-            <p>上传清晰实拍图并填写校内面交信息，提交后由管理员审核上架。</p>
           </div>
           <Button v-if="!published" class="preview-button" type="text" @click="previewOpen = true"
             ><EyeOutlined />预览商品</Button
@@ -165,7 +139,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
             :sub-title="`商品编号：${published.id}。${published.pendingReview ? '审核通过后将在市场上架，请勿重复提交。' : '请留意商品审核状态。'}`"
           >
             <template #extra
-              ><Button @click="navigateMarket('market')">返回市场</Button
+              ><Button @click="navigateMarket">返回市场</Button
               ><Button type="primary" @click="publishAnother"
                 ><PlusCircleOutlined />再发布一件</Button
               ></template
@@ -175,11 +149,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
         </section>
 
         <template v-else>
-          <section
-            class="certification-banner"
-            :class="{ verified: eligible }"
-            aria-label="发布身份认证要求"
-          >
+          <section v-if="!eligible" class="certification-banner" aria-label="发布身份认证要求">
             <div class="certification-icon"><SafetyCertificateOutlined /></div>
             <div class="certification-content">
               <div class="certification-heading">
@@ -191,9 +161,10 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
                   >实名认证：{{ verificationLabel(auth.user?.realVerification ?? null) }}</Tag
                 >
               </div>
-              <p>{{ certificationDescription }}</p>
+              <p>
+                为保障校内交易安全，发布商品与上传图片前需同时通过校园身份和实名认证。你可以先填写商品信息。
+              </p>
               <RouterLink
-                v-if="!eligible"
                 :to="{
                   name: auth.isAuthenticated ? ROUTE_NAMES.account : ROUTE_NAMES.login,
                   query: auth.isAuthenticated ? {} : { redirect: '/market/publish' },
@@ -203,7 +174,6 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
                   }}<ArrowRightOutlined /></Button
               ></RouterLink>
             </div>
-            <CheckCircleOutlined v-if="eligible" class="verified-mark" />
           </section>
 
           <Form
@@ -227,7 +197,6 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
               @retry="uploadImage"
               @move="moveImage"
             />
-
             <section class="publish-panel details-panel" aria-labelledby="details-heading">
               <h2 id="details-heading">商品信息</h2>
               <div class="form-grid">
@@ -267,14 +236,21 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
                     >重新加载分类</Button
                   >
                 </FormItem>
-                <FormItem name="condition" label="商品成色（必填）"
-                  ><Select
-                    v-model:value="form.condition"
-                    :options="PUBLISH_CONDITIONS"
-                    placeholder="请选择商品成色"
-                /></FormItem>
-                <FormItem name="price" label="出售价格（元，保留两位小数）"
-                  ><InputNumber
+                <FormItem
+                  name="condition"
+                  label="商品成色（必填）"
+                  extra="可选择常用成色，也可自行填写，最多 30 字。"
+                >
+                  <AutoComplete v-model:value="form.condition" :options="PUBLISH_CONDITIONS">
+                    <Input :maxlength="PUBLISH_LIMITS.condition" placeholder="例如：良好、九成新" />
+                  </AutoComplete>
+                </FormItem>
+                <FormItem
+                  name="price"
+                  label="出售价格（必填）"
+                  extra="最低 0.01 元，保留两位小数。"
+                >
+                  <InputNumber
                     v-model:value="form.price"
                     :min="0.01"
                     :precision="2"
@@ -283,15 +259,17 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
                     prefix="¥"
                     placeholder="0.00"
                 /></FormItem>
-                <FormItem name="location" label="校内面交地点（必填）"
-                  ><Input
+                <FormItem
+                  name="location"
+                  label="校内面交地点（必填）"
+                  extra="仅支持校内面交，建议选择图书馆大厅等公共区域。"
+                >
+                  <Input
                     v-model:value="form.location"
                     :maxlength="PUBLISH_LIMITS.location"
-                    placeholder="例如：紫金港 · 东区教学楼一楼大厅"
-                /></FormItem>
-                <FormItem name="contactVisibility" label="联系方式可见范围"
-                  ><Select v-model:value="form.contactVisibility" :options="CONTACT_OPTIONS"
-                /></FormItem>
+                    placeholder="例如：图书馆一楼大厅，最多 255 字"
+                  />
+                </FormItem>
                 <FormItem
                   name="description"
                   label="详细描述（必填）"
@@ -314,7 +292,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
             <div class="publish-panel submit-bar">
               <p><ClockCircleOutlined />提交后商品将进入待审核状态，审核通过后自动在市场上架。</p>
               <div class="submit-actions">
-                <Button :disabled="submitting" @click="navigateMarket('market')">取消</Button
+                <Button :disabled="submitting" @click="navigateMarket">取消</Button
                 ><Button
                   type="primary"
                   html-type="submit"
@@ -328,10 +306,9 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
         </template>
       </main>
     </div>
-    <MarketActionDialog :action="activeDialog" @close="activeDialog = null" />
     <Modal v-model:open="previewOpen" title="商品发布预览" :footer="null" :width="520">
       <div class="item-preview">
-        <img v-if="images[0]" :src="images[0].url" alt="商品封面预览" />
+        <img v-if="images[0]" :src="images[0].previewUrl" alt="商品封面预览" />
         <div v-else class="preview-empty">
           <EyeOutlined /><span>上传实拍图后，这里会展示商品封面</span>
         </div>
@@ -362,64 +339,42 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
 
 <style scoped>
 .publish-layout {
-  display: grid;
-  grid-template-columns: 216px minmax(0, 1fr);
   min-height: 100dvh;
 }
 .publish-workspace {
   min-width: 0;
-}
-.mobile-brand {
-  display: none;
 }
 .publish-toolbar {
   position: sticky;
   top: 0;
   z-index: 10;
   border-bottom: 1px solid var(--color-border-soft);
-  background: var(--color-background);
+  background: var(--color-surface);
 }
 .toolbar-inner {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  padding: 14px 24px;
+  width: min(1600px, calc(100% - 48px));
+  min-height: 70px;
+  padding-block: 14px;
+  margin: 0 auto;
 }
-.market-search {
-  max-width: 580px;
-  min-height: 40px;
-  padding-inline: 15px;
-  border-radius: 24px;
-  background: var(--color-surface-low);
-}
-.market-search :deep(.ant-input) {
-  background: transparent;
-  font-size: 13px;
-}
-.market-search :deep(.ant-input-prefix) {
-  margin-right: 10px;
-  color: var(--color-text-secondary);
+.brand-link {
+  flex-shrink: 0;
+  color: var(--color-text);
+  text-decoration: none;
 }
 .toolbar-actions {
   display: flex;
+  align-items: center;
   gap: 12px;
-  flex-shrink: 0;
-}
-.toolbar-actions .ant-btn {
-  height: 38px;
-  padding-inline: 16px;
-  font-size: 13px;
-  box-shadow: none;
-}
-.toolbar-actions a .ant-btn {
-  max-width: 180px;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  min-width: 0;
 }
 .publish-content {
-  width: 100%;
-  padding: 26px 24px 24px;
+  width: min(1600px, calc(100% - 48px));
+  padding-block: 26px 24px;
   margin: 0 auto;
 }
 .page-heading {
@@ -502,19 +457,6 @@ h1 {
   padding-inline: 14px;
   font-size: 12px;
   box-shadow: none;
-}
-.verified {
-  background: var(--color-success-surface);
-  border-color: var(--color-success-border);
-  color: var(--color-success-text);
-}
-.verified .certification-icon,
-.verified-mark {
-  color: var(--color-success);
-}
-.verified-mark {
-  align-self: center;
-  font-size: 24px;
 }
 .publish-form {
   display: flex;
@@ -711,17 +653,11 @@ h1 {
   margin-top: 16px;
 }
 @media (min-width: 768px) and (max-width: 1150px) {
-  .publish-layout {
-    grid-template-columns: 200px minmax(0, 1fr);
-  }
   .toolbar-inner {
     gap: 16px;
   }
   .toolbar-actions {
     gap: 8px;
-  }
-  .toolbar-actions .ant-btn {
-    padding-inline: 10px;
   }
   .submit-bar {
     flex-wrap: wrap;
@@ -731,37 +667,27 @@ h1 {
   }
 }
 @media (max-width: 767px) {
-  .publish-layout {
-    display: flex;
-    flex-direction: column;
-  }
-  .mobile-brand {
-    display: block;
-    padding: 16px 20px 12px;
-    background: var(--color-surface);
-  }
-  .mobile-brand a {
-    text-decoration: none;
-    color: var(--color-text);
-  }
   .toolbar-inner {
-    padding: 12px 16px;
+    width: calc(100% - 32px);
+    padding-block: 12px;
     gap: 12px;
-    flex-wrap: wrap;
-  }
-  .market-search {
-    max-width: none;
-    flex-basis: 100%;
   }
   .toolbar-actions {
-    width: 100%;
+    gap: 8px;
     justify-content: flex-end;
   }
-  .toolbar-actions .ant-btn {
-    height: 34px;
+  .toolbar-actions :deep(.market-user-trigger) {
+    min-width: 0;
+  }
+  .toolbar-actions :deep(.market-user-avatar-link) {
+    flex-shrink: 0;
+  }
+  .toolbar-actions :deep(.market-user-name) {
+    display: inline;
   }
   .publish-content {
-    padding: 22px 16px;
+    width: calc(100% - 32px);
+    padding-block: 22px;
   }
   .page-heading {
     align-items: flex-start;
@@ -812,6 +738,25 @@ h1 {
   .submit-actions .ant-btn {
     flex: 1;
     padding-inline: 12px;
+  }
+}
+@media (max-width: 480px) {
+  .toolbar-inner {
+    width: calc(100% - 24px);
+  }
+  .brand-link :deep(.brand) {
+    gap: 6px;
+  }
+  .brand-link :deep(.brand-icon) {
+    width: 28px;
+    height: 28px;
+    font-size: 17px;
+  }
+  .brand-link :deep(.brand-copy strong) {
+    font-size: 12px;
+  }
+  .brand-link :deep(.brand-copy > span) {
+    display: none;
   }
 }
 </style>

@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import {
   Alert,
+  AutoComplete,
   Button,
   Form,
   FormItem,
@@ -56,6 +57,7 @@ const {
   saving,
   saved,
   failure,
+  loaded,
   imageError,
   uploading,
   dirty,
@@ -82,10 +84,15 @@ function chooseFiles(event: Event): void {
 }
 
 async function submit(): Promise<void> {
-  if (await save()) message.success('商品信息已保存，等待审核后生效。')
+  if (await save()) {
+    message.success('商品信息已提交审核，审核通过后上架。')
+    backToPublish()
+  }
 }
 
 function confirmLeave(): Promise<boolean> | boolean {
+  if (saving.value) return false
+  if (!loaded.value) return true
   if (!dirty.value || saved.value) return true
   return new Promise((resolve) => {
     Modal.confirm({
@@ -100,7 +107,7 @@ function confirmLeave(): Promise<boolean> | boolean {
 }
 
 function backToPublish(): void {
-  void router.push({ name: ROUTE_NAMES.myListings })
+  void router.push({ name: ROUTE_NAMES.account, query: { panel: 'listings' } })
 }
 
 onMounted(() => void load())
@@ -140,8 +147,9 @@ onBeforeRouteLeave(confirmLeave)
           <div>
             <div class="breadcrumb">
               <span>个人中心</span><span>›</span
-              ><RouterLink :to="{ name: ROUTE_NAMES.myListings }">我的发布</RouterLink><span>›</span
-              ><strong>编辑商品</strong>
+              ><RouterLink :to="{ name: ROUTE_NAMES.account, query: { panel: 'listings' } }"
+                >我的商品</RouterLink
+              ><span>›</span><strong>编辑商品</strong>
             </div>
             <div class="title-line">
               <h1>编辑商品信息</h1>
@@ -149,25 +157,17 @@ onBeforeRouteLeave(confirmLeave)
             </div>
           </div>
           <Button class="back-button" @click="backToPublish"
-            ><ArrowLeftOutlined />返回我的发布</Button
+            ><ArrowLeftOutlined />返回我的商品</Button
           >
         </div>
 
         <Alert class="edit-notice" type="info" show-icon>
           <template #icon><InfoCircleOutlined /></template>
-          <template #message
-            >保存修改后，商品将重新进入人工审核队列（预计 2
-            小时内完成），审核通过前市场列表暂不展示最新改动。</template
-          >
+          <template #message>保存修改后，商品将重新进入审核队列，审核通过后重新上架。</template>
         </Alert>
 
         <div v-if="loading" class="loading-panel" role="status">正在加载商品信息…</div>
-        <Result
-          v-else-if="failure && !form.title"
-          status="error"
-          title="商品加载失败"
-          :sub-title="failure"
-        >
+        <Result v-else-if="!loaded" status="error" title="商品加载失败" :sub-title="failure">
           <template #extra><Button type="primary" @click="load">重新加载</Button></template>
         </Result>
         <Form
@@ -183,7 +183,7 @@ onBeforeRouteLeave(confirmLeave)
           <section class="edit-panel image-panel" aria-labelledby="images-heading">
             <div class="section-heading">
               <div>
-                <h2 id="images-heading">商品实拍图 <span>（1–12 张）</span></h2>
+                <h2 id="images-heading">商品实拍图 <span>（选填，最多 12 张）</span></h2>
                 <p>第一张图片将作为封面展示，可删除旧图或继续添加新实拍图。</p>
               </div>
               <span class="image-count">{{ images.length }} / 12</span>
@@ -275,9 +275,11 @@ onBeforeRouteLeave(confirmLeave)
                   :options="categories"
                   :loading="categoriesLoading"
               /></FormItem>
-              <FormItem name="condition" label="商品成色（必填）"
-                ><Select v-model:value="form.condition" :options="PUBLISH_CONDITIONS"
-              /></FormItem>
+              <FormItem name="condition" label="商品成色（必填）">
+                <AutoComplete v-model:value="form.condition" :options="PUBLISH_CONDITIONS">
+                  <Input :maxlength="PUBLISH_LIMITS.condition" placeholder="填写或选择成色" />
+                </AutoComplete>
+              </FormItem>
               <FormItem name="price" label="出售价格（元，保留两位小数）"
                 ><InputNumber
                   v-model:value="form.price"
@@ -312,13 +314,9 @@ onBeforeRouteLeave(confirmLeave)
             >
             <div class="submit-actions">
               <Button :disabled="saving" @click="backToPublish">取消</Button
-              ><Button
-                type="primary"
-                html-type="submit"
-                :loading="saving"
-                :disabled="uploading || images.length === 0"
-                >{{ saving ? '保存中…' : '保存并提交审核' }}</Button
-              >
+              ><Button type="primary" html-type="submit" :loading="saving" :disabled="uploading">{{
+                saving ? '保存中…' : '保存并提交审核'
+              }}</Button>
             </div>
           </div>
         </Form>

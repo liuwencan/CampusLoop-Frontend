@@ -1,7 +1,7 @@
 import { computed, onScopeDispose, reactive, ref } from 'vue'
 import { itemApi } from '@/api/item/item.api'
 import type { ItemDetailDto, UpdateItemDto } from '@/api/item/item.dto'
-import { normalizeError } from '@/services/http/error'
+import { ApiError, normalizeError } from '@/services/http/error'
 import { MARKET_CATEGORIES } from '@/modules/market/constants/market'
 import { DEMO_LISTINGS } from '@/modules/market/data/demo-listings'
 import { DEMO_PRODUCTS } from '@/modules/market/data/demo-products'
@@ -29,7 +29,6 @@ function fallbackForm(): PublishFormValues {
     condition: '九九新',
     price: 360,
     location: '紫金港 · 东区教学楼一楼大厅',
-    contactVisibility: 'PARTICIPANTS',
     description:
       '2025 年 10 月购入，目前爱惜无磕碰，键帽无打油，支持多设备蓝牙切换与 Type-C 充电，原装充电线与包装盒均在。工作日晚上或周末可在紫金港东区教学楼一楼验货。',
   }
@@ -58,8 +57,7 @@ function fromDto(dto: ItemDetailDto): { form: PublishFormValues; images: EditIma
       categoryId: dto.categoryId,
       condition: dto.conditionLevel as ProductCondition,
       price: Number(dto.price),
-      location: dto.meetupLocation,
-      contactVisibility: dto.contactVisibility,
+      location: dto.meetupLocation ?? '',
       description: dto.description,
     },
     images: dto.imageUrls.map((url, index) => ({
@@ -74,9 +72,20 @@ function fromDto(dto: ItemDetailDto): { form: PublishFormValues; images: EditIma
 export function useItemEdit(rawId: string) {
   const numericId = Number(rawId)
   const demo = !/^\d+$/.test(rawId) || !Number.isSafeInteger(numericId) || numericId <= 0
-  const form = reactive<PublishFormValues>(fallbackForm())
-  const categories = ref<PublishCategory[]>(fallbackCategories)
-  const images = ref<EditImage[]>(createFallbackImages())
+  const form = reactive<PublishFormValues>(
+    demo
+      ? fallbackForm()
+      : {
+          title: '',
+          categoryId: undefined,
+          condition: '',
+          price: undefined,
+          location: '',
+          description: '',
+        },
+  )
+  const categories = ref<PublishCategory[]>(demo ? fallbackCategories : [])
+  const images = ref<EditImage[]>(demo ? createFallbackImages() : [])
   const preview = demo ? DEMO_LISTINGS.find((item) => `demo-${item.id}` === rawId) : undefined
   if (preview) {
     const category = MARKET_CATEGORIES.find(
@@ -104,6 +113,7 @@ export function useItemEdit(rawId: string) {
   const saving = ref(false)
   const saved = ref(false)
   const failure = ref('')
+  const loaded = ref(demo)
   const imageError = ref('')
   const requests = new Map<string, AbortController>()
 
@@ -117,8 +127,8 @@ export function useItemEdit(rawId: string) {
       const enabled = result.filter((category) => category.enabled)
       if (enabled.length)
         categories.value = enabled.map(({ id, name }) => ({ value: id, label: name }))
-    } catch {
-      // Keep the local category labels available during API development.
+    } catch (error) {
+      if (!demo) throw error
     } finally {
       categoriesLoading.value = false
     }
@@ -130,13 +140,18 @@ export function useItemEdit(rawId: string) {
       return
     }
     loading.value = true
+    loaded.value = false
     failure.value = ''
     try {
-      const dto = await itemApi.detail(numericId)
+      const dto = await itemApi.mineDetail(numericId)
+      if (dto.status === 'PENDING_REVIEW' || dto.status === 'SOLD') {
+        throw new ApiError('审核中或已售出的商品不能编辑。', 'ITEM_STATE_CONFLICT')
+      }
       const next = fromDto(dto)
       Object.assign(form, next.form)
       images.value = next.images
       await loadCategories()
+      loaded.value = true
     } catch (error) {
       failure.value = normalizeError(error).message
     } finally {
@@ -212,21 +227,26 @@ export function useItemEdit(rawId: string) {
   }
 
   async function save(): Promise<boolean> {
+    if (saving.value || loading.value || !loaded.value) return false
     failure.value = ''
     imageError.value = ''
-    if (images.value.length < 1 || images.value.some((image) => image.status === 'uploading')) {
-      imageError.value = '请至少保留一张图片，并等待图片上传完成。'
+    if (images.value.some((image) => image.status === 'uploading' || image.status === 'error')) {
+      imageError.value = '请等待所有图片上传成功，或删除上传失败的图片后再保存。'
       return false
     }
     if (
       !form.title.trim() ||
       form.title.length > PUBLISH_LIMITS.title ||
       !form.categoryId ||
-      !form.condition ||
+      !form.condition?.trim() ||
+      form.condition.length > PUBLISH_LIMITS.condition ||
       form.price == null ||
+      !Number.isFinite(form.price) ||
       form.price < 0.01 ||
       !form.location.trim() ||
-      !form.description.trim()
+      form.location.length > PUBLISH_LIMITS.location ||
+      !form.description.trim() ||
+      form.description.length > PUBLISH_LIMITS.description
     ) {
       failure.value = '请检查并补全商品信息后再保存。'
       return false
@@ -238,10 +258,9 @@ export function useItemEdit(rawId: string) {
           categoryId: form.categoryId,
           title: form.title.trim(),
           description: form.description.trim(),
-          conditionLevel: form.condition,
+          conditionLevel: form.condition.trim(),
           price: Number(form.price.toFixed(2)),
           meetupLocation: form.location.trim(),
-          contactVisibility: form.contactVisibility,
           imageUrls: images.value.map((image) => image.url).filter(Boolean),
         }
         await itemApi.update(numericId, payload)
@@ -272,6 +291,7 @@ export function useItemEdit(rawId: string) {
     saving,
     saved,
     failure,
+    loaded,
     imageError,
     uploading,
     dirty,

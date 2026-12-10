@@ -1,7 +1,8 @@
 export const PUBLISH_LIMITS = {
   images: 12,
   imageBytes: 10 * 1024 * 1024,
-  title: 60,
+  title: 120,
+  condition: 30,
   description: 5000,
   location: 255,
 } as const
@@ -13,7 +14,6 @@ export const PUBLISH_CONDITIONS = [
   { value: '九五新', label: '九五新（轻微使用痕迹，功能完好）' },
   { value: '九成新', label: '九成新（正常使用痕迹）' },
 ]
-export const CONTACT_OPTIONS = [{ value: 'PARTICIPANTS', label: '仅交易双方可见（推荐）' }]
 
 export const PUBLISH_RULES = {
   title: [
@@ -21,7 +21,10 @@ export const PUBLISH_RULES = {
     { max: PUBLISH_LIMITS.title, message: `标题不能超过 ${PUBLISH_LIMITS.title} 字` },
   ],
   categoryId: [{ required: true, type: 'number' as const, message: '请选择商品分类' }],
-  condition: [{ required: true, message: '请选择商品成色' }],
+  condition: [
+    { required: true, whitespace: true, message: '请填写或选择商品成色' },
+    { max: PUBLISH_LIMITS.condition, message: '商品成色不能超过 30 字' },
+  ],
   price: [
     { required: true, type: 'number' as const, message: '请填写出售价格' },
     { type: 'number' as const, min: 0.01, message: '价格不能低于 0.01 元' },

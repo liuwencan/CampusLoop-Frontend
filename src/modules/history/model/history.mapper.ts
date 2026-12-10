@@ -34,15 +34,10 @@ export function toHistoryRecord(dto: BrowseHistoryDto): HistoryRecord {
     title: dto.title,
     condition: dto.conditionLevel,
     price: Number(dto.price),
-    location: dto.meetupLocation,
+    location: dto.meetupLocation ?? '',
     image: itemImageUrl(dto.imageUrls[0] || ''),
     viewedAt: null,
-    status:
-      dto.itemStatus === 'SOLD'
-        ? 'sold'
-        : dto.itemStatus === 'ON_SALE' && dto.auditStatus === 'APPROVED'
-          ? 'on-sale'
-          : 'unavailable',
+    status: dto.status === 'SOLD' ? 'sold' : dto.status === 'ON_SALE' ? 'on-sale' : 'unavailable',
     demo: false,
   }
 }

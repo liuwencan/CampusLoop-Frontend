@@ -6,6 +6,9 @@ export type ProductSort = 'newest' | 'price-asc' | 'price-desc'
 
 export interface MarketProduct {
   id: number
+  sellerId: number
+  sellerName: string
+  sellerAvatarUrl: string | null
   title: string
   category: ProductCategory
   categoryId: number

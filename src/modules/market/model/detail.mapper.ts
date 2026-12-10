@@ -13,25 +13,24 @@ export function toItemDetail(dto: ItemDetailDto, categoryLabel: string): ItemDet
     categoryLabel,
     condition: conditionLabel(dto.conditionLevel),
     price: Number(dto.price),
-    location: dto.meetupLocation,
+    location: dto.meetupLocation ?? '',
     description: dto.description,
     images: (dto.mainImageUrl
-      ? [
-          dto.mainImageUrl,
-          ...dto.imageUrls.filter((key) => key !== dto.mainImageUrl),
-        ]
+      ? [dto.mainImageUrl, ...dto.imageUrls.filter((key) => key !== dto.mainImageUrl)]
       : dto.imageUrls
     ).map((key, index) => ({
       url: index === 0 && dto.mainImageUrl ? mainItemImageUrl(key) : itemImageUrl(key),
       label: `商品实拍 ${index + 1}`,
     })),
     sellerId: dto.sellerId,
-    sellerName: `卖家 #U${dto.sellerId}`,
+    sellerName: dto.sellerNickname?.trim() || '卖家',
+    sellerAvatarUrl: itemImageUrl(dto.sellerAvatarUrl?.trim() || '') || null,
     sellerVerified: null,
-    publishedAt: null,
-    contactVisibility: dto.contactVisibility,
-    onSale: dto.itemStatus === 'ON_SALE',
-    approved: dto.auditStatus === 'APPROVED',
+    publishedAt: dto.createdAt?.replace('T', ' ') || null,
+    viewCount: dto.viewCount ?? null,
+    favoriteCount: dto.favoriteCount ?? null,
+    onSale: dto.status === 'ON_SALE',
+    approved: dto.status === 'ON_SALE',
     demo: false,
   }
 }
@@ -56,10 +55,12 @@ export function toDemoDetail(product: MarketProduct): ItemDetail {
         ? '今年 9 月入手的 75% 配列无线机械键盘，茶轴手感轻盈不吵室友，平时仅在宿舍写代码和论文使用，键帽无打油、无磕碰划痕。支持蓝牙三设备切换与 2.4G 无线连接。\n\n原装包装盒、USB-C 编织连接线、拔轴拔键器均齐全。工作日晚上或周末可在紫金港东区教学楼一楼大厅当面验货试敲，满意后再确认收货。'
         : product.description,
     sellerId: 2048,
-    sellerName: '林同学 · #U2048',
+    sellerName: '林同学',
+    sellerAvatarUrl: null,
     sellerVerified: true,
     publishedAt: '2026-12-06 19:20',
-    contactVisibility: 'PARTICIPANTS',
+    viewCount: null,
+    favoriteCount: null,
     onSale: true,
     approved: true,
     demo: true,

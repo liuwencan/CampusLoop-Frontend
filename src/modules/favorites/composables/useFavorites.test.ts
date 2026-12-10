@@ -22,11 +22,9 @@ const dto: ItemDetailDto = {
   price: 2850,
   conditionLevel: '九五新',
   meetupLocation: '玉泉 · 图书馆门口',
-  contactVisibility: 'PARTICIPANTS',
   imageUrls: ['https://example.com/ipad.png'],
   tradeMethod: 'MEETUP',
-  auditStatus: 'APPROVED',
-  itemStatus: 'ON_SALE',
+  status: 'ON_SALE',
 }
 let wrapper: VueWrapper | undefined
 let favorites: ReturnType<typeof useFavorites>
@@ -96,9 +94,9 @@ describe('我的收藏', () => {
     signIn()
     vi.mocked(favoriteApi.list).mockResolvedValue([
       dto,
-      { ...dto, id: 43, title: '校园通勤车', itemStatus: 'SOLD' },
-      { ...dto, id: 44, title: '旧教材', itemStatus: 'OFF_SHELF' },
-      { ...dto, id: 45, title: '待审核平板', auditStatus: 'PENDING' },
+      { ...dto, id: 43, title: '校园通勤车', status: 'SOLD' },
+      { ...dto, id: 44, title: '旧教材', status: 'OFF_SHELF' },
+      { ...dto, id: 45, title: '待审核平板', status: 'PENDING_REVIEW' },
     ])
     start()
     await flushPromises()

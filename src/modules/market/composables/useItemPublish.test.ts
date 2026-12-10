@@ -26,11 +26,9 @@ const result: ItemDetailDto = {
   price: 150,
   conditionLevel: '九九新',
   meetupLocation: '图书馆大厅',
-  contactVisibility: 'PARTICIPANTS',
   imageUrls: ['items/camera.png'],
   tradeMethod: 'MEETUP',
-  auditStatus: 'PENDING',
-  itemStatus: 'OFF_SHELF',
+  status: 'PENDING_REVIEW',
 }
 
 beforeEach(() => {
@@ -144,7 +142,8 @@ describe('闲置发布流程', () => {
       status: 'error',
       progress: 68,
       error: '存储不可用',
-      url: 'blob:preview',
+      previewUrl: 'blob:preview',
+      url: '',
     })
     await publisher.submit()
     expect(itemApi.create).not.toHaveBeenCalled()
@@ -183,21 +182,69 @@ describe('闲置发布流程', () => {
       price: 150,
       conditionLevel: '九九新',
       meetupLocation: '图书馆大厅',
-      contactVisibility: 'PARTICIPANTS',
       imageUrls: ['items/detail.png', 'items/camera.png'],
     })
     expect(publisher.published.value).toEqual({ id: 42, title: '微单相机', pendingReview: true })
     expect(publisher.dirty.value).toBe(false)
   })
 
-  it('无图、未上传成功或表单不完整时不创建商品', async () => {
-    await publisher.submit()
-    expect(publisher.imageError.value).toContain('至少上传一张')
-    publisher.addImages([png()])
-    await flushPromises()
+  it('必填信息不完整时不创建商品', async () => {
     await publisher.submit()
     expect(publisher.failure.value).toContain('补全商品信息')
     expect(itemApi.create).not.toHaveBeenCalled()
+  })
+
+  it('允许不填图片，支持 120 字标题、自定义成色及 255 字面交地点', async () => {
+    await publisher.loadCategories()
+    Object.assign(publisher.form, {
+      title: '书'.repeat(120),
+      categoryId: 7,
+      condition: ' 良好，有少量笔记 ',
+      price: 0.01,
+      location: '地'.repeat(255),
+      description: '附带学习笔记',
+    })
+    await publisher.submit()
+    expect(itemApi.create).toHaveBeenCalledWith({
+      categoryId: 7,
+      title: '书'.repeat(120),
+      description: '附带学习笔记',
+      price: 0.01,
+      conditionLevel: '良好，有少量笔记',
+      meetupLocation: '地'.repeat(255),
+      imageUrls: [],
+    })
+    expect(publisher.published.value?.pendingReview).toBe(true)
+  })
+
+  it.each([
+    { title: '书'.repeat(121) },
+    { condition: '新'.repeat(31) },
+    { condition: '   ' },
+    { description: '书'.repeat(5001) },
+    { description: '   ' },
+    { location: '' },
+    { location: ' \t\n　 ' },
+    { location: '地'.repeat(256) },
+    { price: 0 },
+    { price: Number.NaN },
+    { categoryId: 99 },
+  ])('拒绝超出接口限制的表单：%o', async (values) => {
+    await prepareValidItem()
+    Object.assign(publisher.form, values)
+    await publisher.submit()
+    expect(itemApi.create).not.toHaveBeenCalled()
+    expect(publisher.failure.value).toContain('补全商品信息')
+  })
+
+  it('删除失败图片后可无图提交，并清除旧上传错误', async () => {
+    await prepareValidItem()
+    publisher.removeImage(publisher.images.value[0]!.id)
+    publisher.imageError.value = '请等待所有图片上传成功'
+    await publisher.submit()
+    expect(itemApi.create).toHaveBeenCalledWith(expect.objectContaining({ imageUrls: [] }))
+    expect(publisher.imageError.value).toBe('')
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:preview')
   })
 
   it('提交期间防止重复请求和图片改动，成功后也不能重复提交', async () => {

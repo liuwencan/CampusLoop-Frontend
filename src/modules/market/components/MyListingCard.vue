@@ -12,7 +12,7 @@ import { ROUTE_NAMES } from '@/shared/constants/routes'
 import { LISTING_STATUS_LABELS } from '@/modules/market/constants/listings'
 import type { MyListing } from '@/modules/market/types/listing.types'
 
-const props = defineProps<{ item: MyListing; demo: boolean; busy: boolean }>()
+const props = defineProps<{ item: MyListing; demo: boolean; busy: boolean; readOnly?: boolean }>()
 defineEmits<{ toggleShelf: [id: number] }>()
 const imageFailed = ref(false)
 watch(
@@ -86,7 +86,7 @@ const editable = computed(() => !['pending', 'sold'].includes(props.item.status)
           </div>
         </div>
       </div>
-      <div v-if="editable" class="item-actions">
+      <div v-if="editable && !readOnly" class="item-actions">
         <RouterLink :to="editTarget" :tabindex="busy ? -1 : undefined" :class="{ disabled: busy }">
           <Button :type="item.status === 'rejected' ? 'primary' : 'text'" :disabled="busy">
             <EditOutlined />{{ item.status === 'rejected' ? '修改并重提' : '编辑商品' }}

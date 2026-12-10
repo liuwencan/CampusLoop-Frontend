@@ -9,15 +9,18 @@ export interface ItemDetail {
   images: { url: string; label: string }[]
   sellerId: number
   sellerName: string
+  sellerAvatarUrl: string | null
   sellerVerified: boolean | null
   publishedAt: string | null
-  contactVisibility: string
+  viewCount: number | null
+  favoriteCount: number | null
   onSale: boolean
   approved: boolean
   demo: boolean
 }
 
 export interface CreatedOrder {
+  id: number
   number: string
   price: number
   deadline: string

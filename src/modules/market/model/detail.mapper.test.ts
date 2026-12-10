@@ -12,11 +12,9 @@ const dto: ItemDetailDto = {
   price: 399,
   conditionLevel: '九五新',
   meetupLocation: '图书馆大厅',
-  contactVisibility: 'PARTICIPANTS',
   imageUrls: ['items/camera one.png', '../private.png'],
   tradeMethod: 'MEETUP',
-  auditStatus: 'APPROVED',
-  itemStatus: 'ON_SALE',
+  status: 'ON_SALE',
 }
 
 describe('商品详情适配', () => {
@@ -24,11 +22,49 @@ describe('商品详情适配', () => {
     expect(toItemDetail(dto, '摄影影音')).toMatchObject({
       id: 42,
       sellerId: 8,
+      sellerName: '卖家',
+      sellerAvatarUrl: null,
       categoryLabel: '摄影影音',
       price: 399,
       sellerVerified: null,
       publishedAt: null,
+      viewCount: null,
+      favoriteCount: null,
       demo: false,
+    })
+  })
+  it('展示后端卖家昵称、头像与编号，不推断认证状态', () => {
+    const sellerAvatarUrl = 'http://119.29.203.49:9011/campusloop/avatar/20261210/seller.jpg'
+    expect(
+      toItemDetail(
+        { ...dto, sellerId: 12, sellerNickname: 'Blackl211', sellerAvatarUrl },
+        '生活用品',
+      ),
+    ).toMatchObject({
+      sellerId: 12,
+      sellerName: 'Blackl211',
+      sellerAvatarUrl,
+      sellerVerified: null,
+    })
+  })
+  it('昵称或头像缺失时保留默认展示，不接受非图片 URL 协议', () => {
+    expect(
+      toItemDetail({ ...dto, sellerNickname: '  ', sellerAvatarUrl: null }, '其他'),
+    ).toMatchObject({ sellerName: '卖家', sellerAvatarUrl: null })
+    expect(
+      toItemDetail({ ...dto, sellerAvatarUrl: 'javascript:alert(1)' }, '其他').sellerAvatarUrl,
+    ).toBeNull()
+  })
+  it('使用后端发布时间和统计，保留零收藏且不转换无时区时间', () => {
+    expect(
+      toItemDetail(
+        { ...dto, createdAt: '2026-12-10T00:43:43', viewCount: 34, favoriteCount: 0 },
+        '数码设备',
+      ),
+    ).toMatchObject({
+      publishedAt: '2026-12-10 00:43:43',
+      viewCount: 34,
+      favoriteCount: 0,
     })
   })
   it('只从配置的可信图片网关生成商品图片地址', () => {
@@ -50,7 +86,7 @@ describe('商品详情适配', () => {
   it('演示商品有明确标记和参考图', () => {
     expect(toDemoDetail(DEMO_PRODUCTS[0]!)).toMatchObject({
       demo: true,
-      sellerName: '林同学 · #U2048',
+      sellerName: '林同学',
       sellerVerified: true,
     })
     expect(toDemoDetail(DEMO_PRODUCTS[0]!).images.map((image) => image.url)).toEqual([

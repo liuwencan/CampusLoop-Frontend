@@ -1,14 +1,25 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, ref } from 'vue'
-import { useRouter } from 'vue-router'
-import { Avatar, Button, Empty, Input, Result, Skeleton, Tag, message } from 'ant-design-vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import {
+  Avatar,
+  Button,
+  Empty,
+  Input,
+  Pagination,
+  Radio,
+  RadioGroup,
+  Result,
+  Skeleton,
+  Tag,
+  message,
+} from 'ant-design-vue'
 import {
   CheckCircleOutlined,
   HomeOutlined,
   HeartOutlined,
   LockOutlined,
   LogoutOutlined,
-  PlusCircleOutlined,
   ReloadOutlined,
   SaveOutlined,
   SafetyCertificateOutlined,
@@ -17,9 +28,9 @@ import {
 } from '@ant-design/icons-vue'
 import type { UpdateUserProfileDto } from '@/api/user/user.dto'
 import BrandMark from '@/shared/components/base/BrandMark.vue'
-import MyListingCard from '@/modules/market/components/MyListingCard.vue'
+import ProfileListingCard from '@/modules/market/components/ProfileListingCard.vue'
 import MarketUserMenu from '@/modules/market/components/MarketUserMenu.vue'
-import { useMyListings } from '@/modules/market/composables/useMyListings'
+import { useProfileListings } from '@/modules/market'
 import { normalizeError } from '@/services/http/error'
 import { userApi } from '@/api/user/user.api'
 import { ROUTE_NAMES } from '@/shared/constants/routes'
@@ -27,14 +38,39 @@ import { itemImageUrl } from '@/shared/utils/item-image'
 import { useAuthStore } from '../stores/auth.store'
 import { verificationLabel } from '../presentation/verification'
 import IdentityVerificationDialog from '../components/IdentityVerificationDialog.vue'
+import ChangePasswordDialog from '../components/ChangePasswordDialog.vue'
 import type { VerificationStatus } from '../types/auth.types'
+import { useIdentityVerification } from '../composables/useIdentityVerification'
 
 const auth = useAuthStore()
 const router = useRouter()
+const route = useRoute()
 const avatarFailed = ref(false)
-const activePanel = ref<'home' | 'listings' | 'orders' | 'favorites' | 'profile' | 'verification'>(
-  'home',
-)
+const profileUserId = computed(() => {
+  if (route.name !== ROUTE_NAMES.sellerProfile) return auth.user?.id
+  const id = Number(route.params.sellerId)
+  return Number.isSafeInteger(id) && id > 0 ? id : undefined
+})
+const isOwnProfile = computed(() => auth.isAuthenticated && profileUserId.value === auth.user?.id)
+type AccountPanel = 'home' | 'listings' | 'orders' | 'favorites' | 'profile'
+const activePanel = computed<AccountPanel>({
+  get: () => {
+    if (!isOwnProfile.value) return 'home'
+    const panel = route.query.panel
+    return panel === 'listings' ||
+      panel === 'orders' ||
+      panel === 'favorites' ||
+      panel === 'profile'
+      ? panel
+      : 'home'
+  },
+  set: (panel) => {
+    if (!isOwnProfile.value) return
+    void router.replace({
+      query: { ...route.query, panel: panel === 'home' ? undefined : panel },
+    })
+  },
+})
 const selectedAvatarUrl = ref('')
 const selectedAvatarName = ref('')
 const nickname = ref(auth.user?.displayName ?? '')
@@ -42,41 +78,92 @@ const username = ref(auth.user?.username ?? '')
 const uploading = ref(false)
 const saving = ref(false)
 const verificationKind = ref<'campus' | 'real' | null>(null)
+const passwordDialogOpen = ref(false)
 
-function updateVerificationStatus(kind: 'campus' | 'real', status: VerificationStatus): void {
+async function passwordChanged(): Promise<void> {
+  passwordDialogOpen.value = false
+  message.success('密码修改成功，请重新登录。')
+  await router.replace({ name: ROUTE_NAMES.login })
+}
+const campusApplicationSubmitted = ref<boolean | null>(null)
+const campusVerification = useIdentityVerification()
+const campusCardLabel = computed(() =>
+  auth.user?.campusVerification === 'PENDING' && campusApplicationSubmitted.value === false
+    ? '未提交'
+    : verificationLabel(auth.user?.campusVerification ?? null),
+)
+
+watch(
+  activePanel,
+  async (panel) => {
+    if (panel !== 'profile') return
+    await campusVerification.load('campus')
+    if (!campusVerification.loadError.value) {
+      updateVerificationStatus(
+        'campus',
+        campusVerification.campusStatus.value,
+        campusVerification.hasCampusApplication.value,
+      )
+    }
+  },
+  { immediate: true },
+)
+
+function updateVerificationStatus(
+  kind: 'campus' | 'real',
+  status: VerificationStatus,
+  hasApplication?: boolean,
+): void {
   if (!auth.user) return
-  if (kind === 'campus') auth.user.campusVerification = status
-  else auth.user.realVerification = status
+  if (kind === 'campus') {
+    auth.user.campusVerification = status
+    if (hasApplication !== undefined) campusApplicationSubmitted.value = hasApplication
+  } else auth.user.realVerification = status
 }
 const {
   items,
+  seller,
   counts,
-  visibleItems,
+  status: listingStatus,
+  page: listingsPage,
+  pageSize: listingsPageSize,
+  total: listingsTotal,
   loading: listingsLoading,
   failure: listingsFailure,
   load: loadListings,
-} = useMyListings()
+} = useProfileListings(profileUserId)
 
-const displayName = computed(() => auth.user?.displayName || 'CampusLoop 用户')
-const avatarText = computed(() => displayName.value.trim().slice(0, 1))
-const avatarUrl = computed(() => itemImageUrl(auth.user?.avatarUrl || ''))
-const profileAvatarUrl = computed(() => selectedAvatarUrl.value || avatarUrl.value)
-const soldCount = computed(() => items.value.filter((item) => item.status === 'sold').length)
-const verificationComplete = computed(
-  () => auth.user?.campusVerification === 'VERIFIED' && auth.user.realVerification === 'VERIFIED',
+const displayName = computed(
+  () =>
+    (isOwnProfile.value ? auth.user?.displayName : seller.value?.displayName) || 'CampusLoop 用户',
 )
+const avatarText = computed(() => displayName.value.trim().slice(0, 1))
+const avatarUrl = computed(() =>
+  isOwnProfile.value ? itemImageUrl(auth.user?.avatarUrl || '') : seller.value?.avatarUrl || '',
+)
+const profileAvatarUrl = computed(
+  () => (isOwnProfile.value && selectedAvatarUrl.value) || avatarUrl.value,
+)
+const verificationComplete = computed(
+  () =>
+    isOwnProfile.value &&
+    auth.user?.campusVerification === 'VERIFIED' &&
+    auth.user.realVerification === 'VERIFIED',
+)
+watch(profileAvatarUrl, () => {
+  avatarFailed.value = false
+})
 const panelComponents = {
-  listings: defineAsyncComponent(() => import('@/modules/market/pages/MyListingsPage.vue')),
-  orders: defineAsyncComponent(() => import('@/modules/orders/pages/OrdersPage.vue')),
-  favorites: defineAsyncComponent(() => import('@/modules/favorites/pages/FavoritesPage.vue')),
-  verification: defineAsyncComponent(() => import('./VerificationCenterPage.vue')),
+  listings: defineAsyncComponent(() => import('@/modules/market/components/MyListingsPanel.vue')),
+  orders: defineAsyncComponent(() => import('@/modules/orders/components/OrdersPanel.vue')),
+  favorites: defineAsyncComponent(
+    () => import('@/modules/favorites/components/FavoritesPanel.vue'),
+  ),
 }
 const activePanelComponent = computed(() =>
-  activePanel.value === 'profile' || activePanel.value === 'verification'
-    ? panelComponents.verification
-    : activePanel.value === 'home'
-      ? null
-      : panelComponents[activePanel.value],
+  activePanel.value === 'profile' || activePanel.value === 'home'
+    ? null
+    : panelComponents[activePanel.value],
 )
 
 async function selectAvatar(event: Event): Promise<void> {
@@ -170,7 +257,7 @@ async function logout(): Promise<void> {
     <div class="profile-shell">
       <aside class="profile-sidebar" aria-label="个人中心导航">
         <nav class="side-navigation">
-          <span class="side-heading">个人中心</span>
+          <span class="side-heading">{{ isOwnProfile ? '个人中心' : '卖家主页' }}</span>
           <button
             class="side-link"
             :class="{ active: activePanel === 'home' }"
@@ -179,38 +266,40 @@ async function logout(): Promise<void> {
           >
             <HomeOutlined />个人主页
           </button>
-          <button
-            class="side-link"
-            :class="{ active: activePanel === 'profile' }"
-            @click="activePanel = 'profile'"
-          >
-            <UserOutlined />个人资料
-          </button>
-          <span class="side-heading">我的交易</span>
-          <button
-            class="side-link"
-            :class="{ active: activePanel === 'listings' }"
-            @click="activePanel = 'listings'"
-          >
-            <ShoppingOutlined />好物
-          </button>
-          <button
-            class="side-link"
-            :class="{ active: activePanel === 'orders' }"
-            @click="activePanel = 'orders'"
-          >
-            <ShoppingOutlined />我的订单
-          </button>
-          <button
-            class="side-link"
-            :class="{ active: activePanel === 'favorites' }"
-            @click="activePanel = 'favorites'"
-          >
-            <HeartOutlined />我的收藏
-          </button>
-          <RouterLink class="side-link market-link" :to="{ name: ROUTE_NAMES.market }">
-            <HomeOutlined />返回市场
-          </RouterLink>
+          <template v-if="isOwnProfile">
+            <button
+              class="side-link"
+              :class="{ active: activePanel === 'profile' }"
+              @click="activePanel = 'profile'"
+            >
+              <UserOutlined />个人资料
+            </button>
+            <span class="side-heading">我的交易</span>
+            <button
+              class="side-link"
+              :class="{ active: activePanel === 'listings' }"
+              @click="activePanel = 'listings'"
+            >
+              <ShoppingOutlined />我的商品
+            </button>
+            <button
+              class="side-link"
+              :class="{ active: activePanel === 'orders' }"
+              @click="activePanel = 'orders'"
+            >
+              <ShoppingOutlined />我的订单
+            </button>
+            <button
+              class="side-link"
+              :class="{ active: activePanel === 'favorites' }"
+              @click="activePanel = 'favorites'"
+            >
+              <HeartOutlined />我的收藏
+            </button>
+            <RouterLink class="side-link market-link" :to="{ name: ROUTE_NAMES.market }">
+              <HomeOutlined />返回市场
+            </RouterLink>
+          </template>
         </nav>
       </aside>
       <div class="profile-workspace">
@@ -234,7 +323,7 @@ async function logout(): Promise<void> {
                       ><CheckCircleOutlined />已认证</Tag
                     >
                   </div>
-                  <p class="profile-handle">
+                  <p v-if="isOwnProfile" class="profile-handle">
                     {{ auth.user?.username ? `@${auth.user.username}` : '尚未设置用户名' }}
                   </p>
                   <p class="profile-intro">
@@ -242,13 +331,14 @@ async function logout(): Promise<void> {
                   </p>
                   <div class="profile-stats" aria-label="个人主页统计">
                     <span
-                      ><strong>{{ items.length }}</strong> 发布</span
+                      ><strong>{{
+                        listingsLoading || listingsFailure ? '—' : counts.ON_SALE
+                      }}</strong>
+                      在售</span
                     >
                     <span
-                      ><strong>{{ counts['on-sale'] }}</strong> 在售</span
-                    >
-                    <span
-                      ><strong>{{ soldCount }}</strong> 已售出</span
+                      ><strong>{{ listingsLoading || listingsFailure ? '—' : counts.SOLD }}</strong>
+                      已售出</span
                     >
                   </div>
                 </div>
@@ -258,10 +348,14 @@ async function logout(): Promise<void> {
             <section class="profile-section" aria-labelledby="listing-title">
               <div class="section-heading">
                 <h2 id="listing-title">好物</h2>
+                <RadioGroup v-model:value="listingStatus" aria-label="好物状态筛选">
+                  <Radio value="ON_SALE">在售</Radio>
+                  <Radio value="SOLD">已售出</Radio>
+                </RadioGroup>
               </div>
 
               <section v-if="listingsLoading" class="profile-grid" aria-label="正在加载好物">
-                <div v-for="index in 4" :key="index" class="profile-skeleton">
+                <div v-for="index in listingsPageSize" :key="index" class="profile-skeleton">
                   <Skeleton.Image active /><Skeleton
                     active
                     :title="false"
@@ -280,27 +374,32 @@ async function logout(): Promise<void> {
                 </template>
               </Result>
               <section
-                v-else-if="visibleItems.length"
+                v-else-if="items.length"
                 class="profile-listings"
-                aria-label="最近发布商品"
+                :aria-label="listingStatus === 'ON_SALE' ? '在售商品' : '已售出商品'"
               >
-                <MyListingCard
-                  v-for="item in visibleItems.slice(0, 4)"
+                <ProfileListingCard
+                  v-for="item in items"
                   :key="item.id"
                   :item="item"
-                  :demo="false"
-                  :busy="false"
+                  :seller-name="displayName"
+                  :seller-avatar="avatarUrl"
                 />
               </section>
-              <Empty v-else description="还没有好物">
-                <template #image
-                  ><span class="empty-icon"><PlusCircleOutlined /></span
-                ></template>
-                <p class="empty-copy">发布一件闲置，让它在校园里继续发挥价值。</p>
-                <RouterLink :to="{ name: ROUTE_NAMES.publish }">
-                  <Button type="primary"><PlusCircleOutlined />发布闲置</Button>
-                </RouterLink>
-              </Empty>
+              <Empty
+                v-else
+                :image="Empty.PRESENTED_IMAGE_SIMPLE"
+                :description="listingStatus === 'ON_SALE' ? '暂无在售商品' : '暂无已售出商品'"
+              />
+              <Pagination
+                v-if="!listingsLoading && !listingsFailure && listingsTotal > listingsPageSize"
+                v-model:current="listingsPage"
+                class="profile-pagination"
+                :page-size="listingsPageSize"
+                :total="listingsTotal"
+                :show-size-changer="false"
+                hide-on-single-page
+              />
             </section>
           </template>
           <section
@@ -388,18 +487,12 @@ async function logout(): Promise<void> {
                   <h2 id="verification-summary-title">认证状态</h2>
                   <p>完成双认证后可发布商品并参与校内担保交易。</p>
                 </div>
-                <button class="section-link" @click="activePanel = 'verification'">
-                  前往认证中心 <span aria-hidden="true">→</span>
-                </button>
               </div>
               <div class="verification-status-list">
                 <button class="verification-status" @click="verificationKind = 'campus'">
                   <span class="verification-status-icon"><SafetyCertificateOutlined /></span>
                   <span class="verification-status-copy"
-                    ><strong>校园身份认证</strong
-                    ><small>{{
-                      verificationLabel(auth.user?.campusVerification ?? null)
-                    }}</small></span
+                    ><strong>校园身份认证</strong><small>{{ campusCardLabel }}</small></span
                   >
                   <span class="status-action">查看认证 →</span>
                 </button>
@@ -422,21 +515,25 @@ async function logout(): Promise<void> {
                 <p>定期修改登录密码，或安全退出当前账号会话。</p>
               </div>
               <div class="profile-security-actions">
-                <Button @click="message.info('修改密码功能即将开放。')"
-                  ><LockOutlined />修改密码</Button
-                >
+                <Button @click="passwordDialogOpen = true"><LockOutlined />修改密码</Button>
                 <Button danger :loading="saving" @click="logout"><LogoutOutlined />退出登录</Button>
               </div>
             </section>
           </section>
           <KeepAlive v-else-if="activePanelComponent">
-            <component :is="activePanelComponent" :embedded="true" />
+            <component :is="activePanelComponent" />
           </KeepAlive>
           <IdentityVerificationDialog
-            v-if="verificationKind"
+            v-if="isOwnProfile && verificationKind"
             :kind="verificationKind"
             @close="verificationKind = null"
             @status="updateVerificationStatus"
+          />
+          <ChangePasswordDialog
+            v-if="isOwnProfile"
+            :open="passwordDialogOpen"
+            @close="passwordDialogOpen = false"
+            @changed="passwordChanged"
           />
         </main>
       </div>
@@ -642,53 +739,35 @@ async function logout(): Promise<void> {
   height: 34px;
   box-shadow: none;
 }
-.profile-listings {
+.profile-listings,
+.profile-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px 16px;
 }
-.profile-listings :deep(.listing-card) {
-  padding: 14px;
-}
-.profile-listings :deep(.card-main) {
-  align-items: flex-start;
-  flex-direction: column;
-  gap: 12px;
-}
-.profile-listings :deep(.item-image) {
-  width: 112px;
-}
-.profile-listings :deep(.item-actions) {
-  display: none;
+.profile-pagination {
+  margin-top: 22px;
+  text-align: center;
 }
 .profile-skeleton {
   min-width: 0;
-  padding: 14px;
+  padding: 10px;
   border: 1px solid var(--color-border-soft);
   border-radius: 12px;
 }
+.profile-skeleton :deep(.ant-skeleton-element) {
+  display: block;
+  width: 100%;
+  margin-bottom: 12px;
+}
 .profile-skeleton :deep(.ant-skeleton-image) {
-  width: 112px;
-  height: 84px;
-  margin-bottom: 14px;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 11px;
 }
 .profile-skeleton :deep(.ant-skeleton-content) {
   padding-inline: 0;
-}
-.empty-icon {
-  display: inline-grid;
-  place-items: center;
-  width: 68px;
-  height: 68px;
-  border-radius: 50%;
-  color: var(--color-primary);
-  background: var(--color-primary-surface);
-  font-size: 28px;
-}
-.empty-copy {
-  margin-bottom: 18px;
-  color: var(--color-text-secondary);
-  font-size: 13px;
 }
 .profile-section.profile-details {
   margin-top: 0;
@@ -962,18 +1041,6 @@ async function logout(): Promise<void> {
   align-items: center;
   margin-bottom: 14px;
 }
-.section-link {
-  flex: 0 0 auto;
-  border: 0;
-  padding: 0;
-  color: var(--color-primary);
-  background: transparent;
-  font-size: 10px;
-  cursor: pointer;
-}
-.section-link:hover {
-  color: var(--color-primary-hover);
-}
 .verification-status-list {
   gap: 10px;
 }
@@ -1030,10 +1097,14 @@ async function logout(): Promise<void> {
   gap: 8px;
 }
 .profile-security-actions .ant-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   height: 30px;
   padding-inline: 11px;
   border-radius: 8px;
   font-size: 10px;
+  line-height: 1;
   box-shadow: none;
 }
 .skip-link {
@@ -1047,6 +1118,18 @@ async function logout(): Promise<void> {
 }
 .skip-link:focus {
   top: 8px;
+}
+@media (max-width: 1200px) {
+  .profile-listings,
+  .profile-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 1023px) {
+  .profile-listings,
+  .profile-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 @media (max-width: 767px) {
   .topbar-inner {
@@ -1165,8 +1248,9 @@ async function logout(): Promise<void> {
   .section-heading p {
     font-size: 12px;
   }
-  .profile-listings {
-    grid-template-columns: minmax(0, 1fr);
+  .profile-listings,
+  .profile-grid {
+    gap: 14px 10px;
   }
 }
 </style>

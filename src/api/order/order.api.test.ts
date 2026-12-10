@@ -14,20 +14,23 @@ describe('订单接口契约', () => {
     await expect(orderApi.detail(42)).resolves.toEqual({ id: 42 })
   })
 
-  it('写操作使用文档规定的路径、请求体和拒绝原因 query', async () => {
-    mock.onPost('/business/orders/42/pay').reply((config) => {
-      expect(JSON.parse(config.data as string)).toEqual({ idempotencyKey: 'pay-42' })
-      return [200, { success: true, data: { id: 42, orderStatus: 'PAID_WAITING_SELLER' } }]
+  it('下单只提交面交地点，取消和完成使用当前接口', async () => {
+    mock.onPost('/business/items/7/orders').reply((config) => {
+      expect(JSON.parse(config.data as string)).toEqual({ meetupLocation: '图书馆' })
+      return [200, { success: true, data: { id: 42, orderAmount: 360 } }]
     })
-    mock.onPost('/business/orders/42/reject').reply((config) => {
-      expect(config.params).toEqual({ reason: '无法交付' })
-      return [200, { success: true, data: { id: 42, orderStatus: 'CANCELLED' } }]
+    mock.onPost('/business/orders/42/cancel').reply(200, {
+      success: true,
+      data: { id: 42, orderStatus: 'CLOSED' },
     })
-    await expect(orderApi.pay(42, 'pay-42')).resolves.toMatchObject({
-      orderStatus: 'PAID_WAITING_SELLER',
+    mock.onPost('/business/orders/42/complete').reply(200, {
+      success: true,
+      data: { id: 42, orderStatus: 'COMPLETED' },
     })
-    await expect(orderApi.reject(42, '无法交付')).resolves.toMatchObject({
-      orderStatus: 'CANCELLED',
+    await expect(orderApi.create(7, { meetupLocation: '图书馆' })).resolves.toMatchObject({
+      orderAmount: 360,
     })
+    await expect(orderApi.cancel(42)).resolves.toMatchObject({ orderStatus: 'CLOSED' })
+    await expect(orderApi.complete(42)).resolves.toMatchObject({ orderStatus: 'COMPLETED' })
   })
 })

@@ -1,13 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Alert, Button, Empty, Input, Pagination, Select, Skeleton, Tag } from 'ant-design-vue'
-import {
-  PlusCircleOutlined,
-  ReloadOutlined,
-  SafetyCertificateOutlined,
-  SearchOutlined,
-} from '@ant-design/icons-vue'
+import { Alert, Button, Empty, Input, Pagination, Select, Skeleton } from 'ant-design-vue'
+import { ReloadOutlined, SearchOutlined } from '@ant-design/icons-vue'
 import { ROUTE_NAMES } from '@/shared/constants/routes'
 import MarketSidebar from '@/modules/market/components/MarketSidebar.vue'
 import MarketActionDialog from '@/modules/market/components/MarketActionDialog.vue'
@@ -55,13 +50,11 @@ function openProduct(product: MarketProduct): void {
   void router.push({ name: ROUTE_NAMES.itemDetail, params: { id: product.id } })
 }
 function navigateMarket(view: 'market' | 'favorites' | 'history'): void {
-  const name =
-    view === 'favorites'
-      ? ROUTE_NAMES.favorites
-      : view === 'history'
-        ? ROUTE_NAMES.history
-        : ROUTE_NAMES.market
-  void router.push({ name })
+  if (view === 'favorites') {
+    void router.push({ name: ROUTE_NAMES.account, query: { panel: 'favorites' } })
+    return
+  }
+  void router.push({ name: view === 'history' ? ROUTE_NAMES.history : ROUTE_NAMES.market })
 }
 watch(
   () => [route.query.view, route.query.keyword],
@@ -75,7 +68,7 @@ watch(
       return
     }
     if (nextView === 'favorites') {
-      void router.replace({ name: ROUTE_NAMES.favorites })
+      void router.replace({ name: ROUTE_NAMES.account, query: { panel: 'favorites' } })
       return
     }
     switchView('market')
@@ -118,9 +111,8 @@ onBeforeUnmount(() => feedObserver?.disconnect())
     <a class="skip-link" href="#market-content">跳到商品列表</a>
     <MarketSidebar
       :view="view"
-      :active-category="category"
+      hide-trust-strip
       @navigate="navigateMarket"
-      @category="category = $event"
       @action="activeDialog = $event"
     >
       <template #search>
@@ -146,9 +138,6 @@ onBeforeUnmount(() => feedObserver?.disconnect())
         </div>
       </template>
       <template #actions>
-        <RouterLink :to="{ name: ROUTE_NAMES.publish }"
-          ><Button type="primary"><PlusCircleOutlined /><span>发布闲置</span></Button></RouterLink
-        >
         <MarketUserMenu />
       </template>
     </MarketSidebar>
@@ -157,7 +146,6 @@ onBeforeUnmount(() => feedObserver?.disconnect())
       <section class="market-intro" aria-label="商品概览">
         <div class="heading-row">
           <h1>{{ MARKET_VIEW_LABELS[view] }}</h1>
-          <Tag class="demo-tag">后端实时数据</Tag>
         </div>
         <span class="result-count" role="status">共 {{ totalCount }} 件商品</span>
       </section>
@@ -267,7 +255,6 @@ onBeforeUnmount(() => feedObserver?.disconnect())
           :show-less-items="true"
         />
       </footer>
-      <p class="demo-note"><SafetyCertificateOutlined /> 商品、价格与库存来自 CampusLoop 后端。</p>
     </main>
 
     <MarketActionDialog :action="activeDialog" @close="activeDialog = null" />
@@ -643,7 +630,7 @@ onBeforeUnmount(() => feedObserver?.disconnect())
 .market-layout {
   display: block;
   min-height: 100dvh;
-  background: #f6f8fa;
+  background: var(--color-surface);
 }
 .market-content {
   width: min(1600px, calc(100% - 48px));

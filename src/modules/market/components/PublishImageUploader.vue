@@ -54,8 +54,8 @@ function endDrag(): void {
   <section class="publish-panel image-panel" aria-labelledby="images-heading">
     <div class="section-heading">
       <div>
-        <h2 id="images-heading">商品实拍图 <span>（1–12 张）</span></h2>
-        <p>支持拖拽调整展示顺序，第一张将作为市场列表封面。上传失败的图片不会提交。</p>
+        <h2 id="images-heading">商品实拍图 <span>（选填，最多 12 张）</span></h2>
+        <p>建议上传清晰实拍图。支持拖拽调整顺序，第一张将作为市场列表封面。</p>
       </div>
       <span class="image-count" role="status"
         >{{ images.length }} / {{ PUBLISH_LIMITS.images }}</span
@@ -83,9 +83,9 @@ function endDrag(): void {
           class="image-preview"
           type="button"
           :aria-label="`预览图片 ${index + 1}`"
-          @click="previewUrl = image.url"
+          @click="previewUrl = image.previewUrl"
         >
-          <img :src="image.url" :alt="`商品实拍图 ${index + 1}：${image.file.name}`" />
+          <img :src="image.previewUrl" :alt="`商品实拍图 ${index + 1}：${image.file.name}`" />
         </button>
         <span v-if="index === 0" class="cover-badge">封面</span>
         <button

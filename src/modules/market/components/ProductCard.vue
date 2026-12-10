@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import { Avatar } from 'ant-design-vue'
 import {
   EnvironmentOutlined,
   HeartFilled,
   HeartOutlined,
   PictureOutlined,
+  UserOutlined,
 } from '@ant-design/icons-vue'
 import type { MarketProduct } from '@/modules/market/types/market.types'
 import { conditionLabel } from '@/modules/market/constants/market'
@@ -63,6 +65,17 @@ function handleImageError(): void {
     <div class="product-price-row">
       <strong class="product-price">¥{{ product.price.toFixed(2) }}</strong>
       <span class="condition-tag">{{ conditionLabel(product.condition) }}</span>
+    </div>
+    <div class="product-seller" aria-label="卖家信息">
+      <Avatar
+        :key="`${product.sellerId}-${product.sellerAvatarUrl}`"
+        :size="24"
+        :src="product.sellerAvatarUrl || undefined"
+        :alt="`${product.sellerName}的头像`"
+      >
+        <template #icon><UserOutlined /></template>
+      </Avatar>
+      <span class="seller-name" :title="product.sellerName">{{ product.sellerName }}</span>
     </div>
     <div class="product-footer">
       <span class="product-location" :title="product.location"
@@ -197,6 +210,26 @@ function handleImageError(): void {
   background: var(--color-success-surface);
   color: var(--color-success);
 }
+.product-seller {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 8px 2px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+.product-seller :deep(.ant-avatar) {
+  flex-shrink: 0;
+  background: var(--color-surface-container);
+  color: var(--color-text-secondary);
+}
+.seller-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .product-footer {
   display: flex;
   align-items: center;
@@ -228,6 +261,10 @@ function handleImageError(): void {
   }
   .product-price {
     font-size: 15px;
+  }
+  .product-seller {
+    margin-inline: 0;
+    font-size: 11px;
   }
   .product-footer {
     padding-inline: 0;

@@ -4,4 +4,5 @@ export { default as MarketActionDialog } from './components/MarketActionDialog.v
 export { default as MarketUserMenu } from './components/MarketUserMenu.vue'
 export { DEMO_PRODUCTS } from './data/demo-products'
 export { useDemoBrowsingStore } from './stores/demo-browsing.store'
+export { useProfileListings } from './composables/useProfileListings'
 export type { MarketView } from './types/market.types'

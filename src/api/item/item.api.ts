@@ -7,6 +7,7 @@ import type {
   ItemListDto,
   ItemQueryDto,
   MyItemDto,
+  MyItemQueryDto,
   UpdateItemDto,
 } from './item.dto'
 
@@ -15,9 +16,11 @@ const ITEMS_PATH = '/business/items'
 export const itemApi = {
   list: (params: ItemQueryDto, signal?: AbortSignal) =>
     requestPage<ItemListDto>({ method: 'GET', url: ITEMS_PATH, params, signal }),
-  // 待后端提供本人商品接口；不能用仅返回在售商品的公开列表代替。
-  mine: (signal?: AbortSignal) =>
-    request<MyItemDto[]>({ method: 'GET', url: '/business/users/me/items', signal }),
+  // 用户身份由登录会话确定；仅发送状态和关键词，不发送用户 ID 或分页参数。
+  mine: (params: MyItemQueryDto = {}, signal?: AbortSignal) =>
+    request<MyItemDto[]>({ method: 'GET', url: '/business/users/me/items', params, signal }),
+  mineDetail: (id: number, signal?: AbortSignal) =>
+    request<MyItemDto>({ method: 'GET', url: `/business/users/me/items/${id}`, signal }),
   takeOff: (id: number) => request<void>({ method: 'POST', url: `${ITEMS_PATH}/${id}/take-off` }),
   relist: (id: number, data: UpdateItemDto) =>
     request<ItemDetailDto>({ method: 'POST', url: `${ITEMS_PATH}/${id}/relist`, data }),

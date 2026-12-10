@@ -12,8 +12,10 @@ describe('身份认证接口契约', () => {
       success: true,
       data: {
         status: 'REJECTED',
-        method: 'MANUAL',
-        maskedEmail: null,
+        studentNumber: '0020260001',
+        realName: '张同学',
+        schoolName: '测试大学',
+        campusName: '主校区',
         reviewReason: '请补充学籍信息',
       },
     })
@@ -24,12 +26,20 @@ describe('身份认证接口契约', () => {
     expect(await identityApi.campusStatus()).toMatchObject({ status: 'REJECTED' })
     expect(await identityApi.realStatus()).toMatchObject({ status: null })
 
-    mock.onPost('/business/identity/campus/manual').reply((config) => {
+    mock.onPost('/business/identity/campus').reply((config) => {
       expect(JSON.parse(config.data as string)).toEqual({
-        evidenceDescription: '紫金港校区，在读学生',
-        materialUrl: null,
+        studentNumber: '0020260001',
+        realName: '张同学',
+        schoolName: '测试大学',
+        campusName: '主校区',
       })
-      return [200, { success: true, data: { status: 'PENDING', method: 'MANUAL' } }]
+      return [
+        200,
+        {
+          success: true,
+          data: { status: 'PENDING', ...JSON.parse(config.data as string), reviewReason: null },
+        },
+      ]
     })
     mock.onPost('/business/identity/real').reply((config) => {
       expect(JSON.parse(config.data as string)).toEqual({
@@ -42,9 +52,11 @@ describe('身份认证接口契约', () => {
       ]
     })
     expect(
-      await identityApi.submitCampusManual({
-        evidenceDescription: '紫金港校区，在读学生',
-        materialUrl: null,
+      await identityApi.submitCampus({
+        studentNumber: '0020260001',
+        realName: '张同学',
+        schoolName: '测试大学',
+        campusName: '主校区',
       }),
     ).toMatchObject({ status: 'PENDING' })
     expect(

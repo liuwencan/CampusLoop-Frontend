@@ -1,9 +1,15 @@
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { itemApi } from '@/api/item/item.api'
+import type { MyItemQueryDto } from '@/api/item/item.dto'
 import { useAuthStore } from '@/modules/auth'
 import { normalizeError } from '@/services/http/error'
 import { DEMO_LISTINGS } from '@/modules/market/data/demo-listings'
 import { toMyListing } from '@/modules/market/model/listing.mapper'
+import {
+  LISTING_API_STATUSES,
+  LISTING_KEYWORD_LIMIT,
+  LISTING_SEARCH_DELAY,
+} from '@/modules/market/constants/listings'
 import type { ListingFilter, MyListing } from '@/modules/market/types/listing.types'
 
 export function useMyListings() {
@@ -19,17 +25,17 @@ export function useMyListings() {
   const isDemo = computed(() => !auth.isAuthenticated)
   let revision = 0
   let controller: AbortController | undefined
+  let searchTimer: ReturnType<typeof setTimeout> | undefined
+  const normalizedKeyword = computed(() => keyword.value.trim())
+  const hasFilters = computed(() => filter.value !== 'all' || !!normalizedKeyword.value)
 
   function matchesFilter(item: MyListing, value: ListingFilter): boolean {
-    return (
-      value === 'all' ||
-      (value === 'inactive' ? ['off-shelf', 'sold'].includes(item.status) : item.status === value)
-    )
+    return value === 'all' || item.status === value
   }
   const counts = computed(
     () =>
       Object.fromEntries(
-        (['all', 'on-sale', 'pending', 'rejected', 'inactive'] as const).map((value) => [
+        (['all', 'on-sale', 'pending', 'rejected', 'off-shelf', 'sold'] as const).map((value) => [
           value,
           items.value.filter((item) => matchesFilter(item, value)).length,
         ]),
@@ -40,11 +46,14 @@ export function useMyListings() {
     return items.value.filter(
       (item) =>
         matchesFilter(item, filter.value) &&
-        (!query || `${item.title} ${item.location}`.toLocaleLowerCase().includes(query)),
+        (!isDemo.value ||
+          !query ||
+          `${item.title} ${item.location}`.toLocaleLowerCase().includes(query)),
     )
   })
 
   async function load(): Promise<void> {
+    clearTimeout(searchTimer)
     const current = ++revision
     controller?.abort()
     controller = new AbortController()
@@ -58,15 +67,21 @@ export function useMyListings() {
       items.value = DEMO_LISTINGS.map((item) => ({ ...item }))
       return
     }
+    if (normalizedKeyword.value.length > LISTING_KEYWORD_LIMIT) {
+      failure.value = `搜索关键词不能超过 ${LISTING_KEYWORD_LIMIT} 个字符。`
+      return
+    }
+    const params: MyItemQueryDto = {
+      ...(filter.value === 'all' ? {} : { status: LISTING_API_STATUSES[filter.value] }),
+      ...(normalizedKeyword.value ? { keyword: normalizedKeyword.value } : {}),
+    }
     loading.value = true
     try {
-      const result = await itemApi.mine(controller.signal)
+      const result = await itemApi.mine(params, controller.signal)
       if (current === revision) items.value = result.map(toMyListing)
     } catch (error) {
       if (current === revision) {
-        const normalized = normalizeError(error)
-        failure.value =
-          normalized.status === 404 ? '我的发布列表接口暂未开放，请稍后重试。' : normalized.message
+        failure.value = normalizeError(error).message
       }
     } finally {
       if (current === revision) loading.value = false
@@ -95,7 +110,7 @@ export function useMyListings() {
         await itemApi.takeOff(id)
         next = { ...item, status: 'off-shelf' }
       } else {
-        const dto = await itemApi.detail(id)
+        const dto = await itemApi.mineDetail(id)
         if (current !== revision) return
         const result = await itemApi.relist(id, {
           categoryId: dto.categoryId,
@@ -104,7 +119,6 @@ export function useMyListings() {
           price: dto.price,
           conditionLevel: dto.conditionLevel,
           meetupLocation: dto.meetupLocation,
-          contactVisibility: dto.contactVisibility,
           imageUrls: dto.imageUrls,
         })
         next = toMyListing(result)
@@ -124,11 +138,27 @@ export function useMyListings() {
     filter.value = 'all'
   }
   watch(
-    () => [auth.token, auth.user?.id, auth.isAuthenticated],
+    () => [auth.token, auth.user?.id, auth.isAuthenticated, filter.value],
     () => void load(),
     { immediate: true, flush: 'sync' },
   )
+  watch(
+    normalizedKeyword,
+    () => {
+      clearTimeout(searchTimer)
+      // 输入变化即作废旧结果，避免慢请求覆盖新的查询条件。
+      revision++
+      controller?.abort()
+      if (isDemo.value) return
+      items.value = []
+      failure.value = ''
+      loading.value = true
+      searchTimer = setTimeout(() => void load(), LISTING_SEARCH_DELAY)
+    },
+    { flush: 'sync' },
+  )
   onScopeDispose(() => {
+    clearTimeout(searchTimer)
     revision++
     controller?.abort()
   })
@@ -145,6 +175,7 @@ export function useMyListings() {
     feedback,
     busyIds,
     isDemo,
+    hasFilters,
     load,
     toggleShelf,
     resetFilters,

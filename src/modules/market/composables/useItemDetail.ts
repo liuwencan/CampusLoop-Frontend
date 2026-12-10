@@ -8,6 +8,7 @@ import { toDemoDetail, toItemDetail } from '@/modules/market/model/detail.mapper
 import { useDemoBrowsingStore } from '@/modules/market/stores/demo-browsing.store'
 import type { CreatedOrder, ItemDetail } from '@/modules/market/types/detail.types'
 import { normalizeError } from '@/services/http/error'
+import { openPaymentWindow, useAlipayPayment, type PaymentWindow } from '@/modules/payment'
 
 export function useItemDetail(id: Ref<string>, demo: Ref<boolean>) {
   const auth = useAuthStore()
@@ -24,6 +25,7 @@ export function useItemDetail(id: Ref<string>, demo: Ref<boolean>) {
   const location = ref('')
   const submitting = ref(false)
   const createdOrder = ref<CreatedOrder | null>(null)
+  const payment = useAlipayPayment()
   let controller: AbortController | undefined
   let favoriteRevision = 0
   const isFavorite = computed(() =>
@@ -50,6 +52,7 @@ export function useItemDetail(id: Ref<string>, demo: Ref<boolean>) {
     actionError.value = ''
     purchaseOpen.value = false
     createdOrder.value = null
+    payment.resetPayment()
     loading.value = true
     try {
       const itemId = Number(id.value)
@@ -124,7 +127,11 @@ export function useItemDetail(id: Ref<string>, demo: Ref<boolean>) {
       }
       const next = !favorite.value
       await (next ? favoriteApi.add(currentItem.id) : favoriteApi.remove(currentItem.id))
-      if (item.value === currentItem && auth.token === currentToken) favorite.value = next
+      if (item.value === currentItem && auth.token === currentToken) {
+        favorite.value = next
+        if (currentItem.favoriteCount !== null)
+          currentItem.favoriteCount = Math.max(0, currentItem.favoriteCount + (next ? 1 : -1))
+      }
     } catch (error) {
       if (item.value === currentItem) actionError.value = normalizeError(error).message
     } finally {
@@ -156,26 +163,46 @@ export function useItemDetail(id: Ref<string>, demo: Ref<boolean>) {
     }
     submitting.value = true
     const currentItem = item.value
+    const currentToken = auth.token
+    let popup: PaymentWindow | undefined
     try {
+      popup = openPaymentWindow()
       const result = await orderApi.create(currentItem.id, {
-        tradeMethod: 'MEETUP',
         meetupLocation,
       })
-      if (item.value !== currentItem) return
+      if (item.value !== currentItem || auth.token !== currentToken) {
+        popup.close()
+        return
+      }
       createdOrder.value = {
+        id: result.id,
         number: result.orderNo,
-        price: Number(result.dealPrice),
+        price: Number(result.orderAmount),
         deadline: result.paymentDeadlineAt.replace('T', ' '),
       }
+      await payment.startPayment(result.id, popup)
     } catch (error) {
-      if (item.value === currentItem) actionError.value = normalizeError(error).message
+      popup?.close()
+      if (item.value === currentItem && auth.token === currentToken)
+        actionError.value = normalizeError(error).message
     } finally {
       submitting.value = false
     }
   }
 
+  function retryPayment(): void {
+    if (createdOrder.value && auth.isAuthenticated) void payment.startPayment(createdOrder.value.id)
+  }
+
   watch([id, demo], () => void load(), { immediate: true })
   watch([item, () => auth.token], () => void loadFavorite())
+  watch(
+    () => auth.token,
+    () => {
+      createdOrder.value = null
+    },
+    { flush: 'sync' },
+  )
   onScopeDispose(() => {
     controller?.abort()
     favoriteRevision++
@@ -198,5 +225,7 @@ export function useItemDetail(id: Ref<string>, demo: Ref<boolean>) {
     toggleFavorite,
     openPurchase,
     submitOrder,
+    retryPayment,
+    ...payment,
   }
 }

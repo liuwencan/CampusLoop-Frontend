@@ -4,6 +4,9 @@ import type { MarketProduct } from '@/modules/market/types/market.types'
 export const DEMO_PRODUCTS: readonly MarketProduct[] = [
   {
     id: 1,
+    sellerId: 2048,
+    sellerName: '林同学',
+    sellerAvatarUrl: null,
     title: '无线矮轴机械键盘 75%配列',
     category: 'digital',
     categoryId: 6,
@@ -16,6 +19,9 @@ export const DEMO_PRODUCTS: readonly MarketProduct[] = [
   },
   {
     id: 2,
+    sellerId: 2048,
+    sellerName: '林同学',
+    sellerAvatarUrl: null,
     title: '11英寸学习平板 128G 银色',
     category: 'digital',
     categoryId: 6,
@@ -28,6 +34,9 @@ export const DEMO_PRODUCTS: readonly MarketProduct[] = [
   },
   {
     id: 3,
+    sellerId: 2048,
+    sellerName: '林同学',
+    sellerAvatarUrl: null,
     title: '头戴式主动降噪无线耳机',
     category: 'camera',
     categoryId: 8,
@@ -40,6 +49,9 @@ export const DEMO_PRODUCTS: readonly MarketProduct[] = [
   },
   {
     id: 4,
+    sellerId: 2048,
+    sellerName: '林同学',
+    sellerAvatarUrl: null,
     title: '极简双色温护眼学习台灯',
     category: 'living',
     categoryId: 4,
@@ -52,6 +64,9 @@ export const DEMO_PRODUCTS: readonly MarketProduct[] = [
   },
   {
     id: 5,
+    sellerId: 2048,
+    sellerName: '林同学',
+    sellerAvatarUrl: null,
     title: '计算机与数据结构教材 3本',
     category: 'books',
     categoryId: 1,
@@ -64,6 +79,9 @@ export const DEMO_PRODUCTS: readonly MarketProduct[] = [
   },
   {
     id: 6,
+    sellerId: 2048,
+    sellerName: '林同学',
+    sellerAvatarUrl: null,
     title: '26寸薄荷绿校园通勤自行车',
     category: 'mobility',
     categoryId: 5,
@@ -76,6 +94,9 @@ export const DEMO_PRODUCTS: readonly MarketProduct[] = [
   },
   {
     id: 7,
+    sellerId: 2048,
+    sellerName: '林同学',
+    sellerAvatarUrl: null,
     title: '复古微单相机 35mm 定焦',
     category: 'camera',
     categoryId: 8,
@@ -88,6 +109,9 @@ export const DEMO_PRODUCTS: readonly MarketProduct[] = [
   },
   {
     id: 8,
+    sellerId: 2048,
+    sellerName: '林同学',
+    sellerAvatarUrl: null,
     title: '手冲咖啡温控细嘴电水壶',
     category: 'living',
     categoryId: 4,

@@ -8,14 +8,9 @@ export function toFavoriteProduct(dto: ItemDetailDto): FavoriteProduct {
     title: dto.title,
     price: Number(dto.price),
     condition: dto.conditionLevel,
-    location: dto.meetupLocation,
+    location: dto.meetupLocation ?? '',
     image: dto.imageUrls[0] ? itemImageUrl(dto.imageUrls[0]) : '',
-    status:
-      dto.itemStatus === 'SOLD'
-        ? 'sold'
-        : dto.itemStatus === 'ON_SALE' && dto.auditStatus === 'APPROVED'
-          ? 'on-sale'
-          : 'off-shelf',
+    status: dto.status === 'SOLD' ? 'sold' : dto.status === 'ON_SALE' ? 'on-sale' : 'off-shelf',
     demo: false,
   }
 }

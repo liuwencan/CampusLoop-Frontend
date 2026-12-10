@@ -6,18 +6,22 @@ import type { Rule } from 'ant-design-vue/es/form'
 import { useIdentityVerification } from '../composables/useIdentityVerification'
 import { verificationLabel } from '../presentation/verification'
 import type { VerificationStatus } from '../types/auth.types'
+import type { CampusVerificationValues } from '../types/verification.types'
+import { CAMPUS_VERIFICATION_RULES } from '../validation/verification.rules'
+import CampusVerificationFields from './CampusVerificationFields.vue'
 
 const props = defineProps<{ kind: 'campus' | 'real' }>()
 const emit = defineEmits<{
   close: []
-  status: [kind: 'campus' | 'real', status: VerificationStatus]
+  status: [kind: 'campus' | 'real', status: VerificationStatus, hasApplication?: boolean]
 }>()
 const verification = useIdentityVerification()
 const {
   campusStatus,
+  campusDetails,
+  hasCampusApplication,
+  campusConflict,
   realStatus,
-  campusReviewReason,
-  realReviewReason,
   maskedIdNumber,
   loading,
   loadError,
@@ -27,14 +31,17 @@ const {
   realError,
 } = verification
 const form = ref<FormInstance>()
-const values = reactive({ evidenceDescription: '', realName: '', idNumber: '' })
+const values = reactive({ realName: '', idNumber: '' })
+const campusValues = ref<CampusVerificationValues>({
+  studentNumber: '',
+  realName: '',
+  schoolName: '',
+  campusName: '',
+})
 const submitted = ref(false)
 const isCampus = computed(() => props.kind === 'campus')
 const title = computed(() => (isCampus.value ? '校园身份认证' : '实名认证'))
 const status = computed(() => (isCampus.value ? campusStatus.value : realStatus.value))
-const reviewReason = computed(() =>
-  isCampus.value ? campusReviewReason.value : realReviewReason.value,
-)
 const submitting = computed(() => campusSubmitting.value || realSubmitting.value)
 const error = computed(() => (isCampus.value ? campusError.value : realError.value))
 const blocked = computed(
@@ -42,12 +49,7 @@ const blocked = computed(
 )
 const rules = computed((): Record<string, Rule[]> =>
   isCampus.value
-    ? {
-        evidenceDescription: [
-          { required: true, whitespace: true, message: '请填写校园身份核验说明。' },
-          { max: 500, message: '核验说明不能超过 500 字。' },
-        ],
-      }
+    ? CAMPUS_VERIFICATION_RULES
     : {
         realName: [
           { required: true, whitespace: true, message: '请输入真实姓名。' },
@@ -61,8 +63,14 @@ const rules = computed((): Record<string, Rule[]> =>
 )
 
 async function load(): Promise<void> {
-  await verification.load()
-  if (!loadError.value) emit('status', props.kind, status.value)
+  await verification.load(props.kind)
+  if (isCampus.value && !loadError.value) campusValues.value = { ...campusDetails.value }
+  if (!loadError.value) reportStatus()
+}
+
+function reportStatus(): void {
+  if (isCampus.value) emit('status', 'campus', status.value, hasCampusApplication.value)
+  else emit('status', 'real', status.value)
 }
 
 async function submit(): Promise<void> {
@@ -74,12 +82,17 @@ async function submit(): Promise<void> {
   }
   if (blocked.value || submitting.value) return
   const success = isCampus.value
-    ? await verification.submitCampus(values.evidenceDescription.trim())
+    ? await verification.submitCampus(campusValues.value)
     : await verification.submitReal(values.realName.trim(), values.idNumber.trim().toUpperCase())
   if (success) {
     values.idNumber = ''
     submitted.value = true
-    emit('status', props.kind, status.value)
+    reportStatus()
+  } else if (isCampus.value && campusConflict.value) {
+    if (!loadError.value) {
+      campusValues.value = { ...campusDetails.value }
+      reportStatus()
+    }
   }
 }
 
@@ -108,26 +121,23 @@ onMounted(() => void load())
         <div class="dialog-status">
           <span>当前状态</span>
           <Tag :color="status === 'VERIFIED' ? 'success' : 'warning'">{{
-            verificationLabel(status)
+            isCampus && status === 'PENDING' && !hasCampusApplication
+              ? '未提交'
+              : verificationLabel(status)
           }}</Tag>
         </div>
         <Alert v-if="loadError" type="error" :message="loadError" show-icon>
           <template #action><Button size="small" @click="load">重试</Button></template>
         </Alert>
-        <Alert v-if="reviewReason" type="warning" :message="reviewReason" show-icon />
         <Alert
           v-if="submitted"
           type="success"
-          message="认证申请已提交，请等待审核结果。"
+          :message="status === 'VERIFIED' ? '认证已通过。' : '认证申请已提交，请等待审核结果。'"
           show-icon
           role="status"
         />
-        <Alert v-if="status === 'VERIFIED'" type="success" message="你已完成此项认证。" show-icon />
-        <template v-if="!submitted && status !== 'VERIFIED'">
-          <p v-if="isCampus" class="dialog-hint">
-            请填写所在学校、校区、院系及学籍核验说明，提交后由管理员审核。
-          </p>
-          <p v-else class="dialog-hint">
+        <template v-if="!submitted && (isCampus || status !== 'VERIFIED')">
+          <p v-if="!isCampus" class="dialog-hint">
             请输入身份证上的真实姓名与身份证号码。提交后仅展示脱敏身份证号。
           </p>
           <p v-if="!isCampus && maskedIdNumber" class="dialog-hint">
@@ -135,21 +145,13 @@ onMounted(() => void load())
           </p>
           <Form
             ref="form"
-            :model="values"
+            :model="isCampus ? campusValues : values"
             :rules="rules"
             layout="vertical"
             :disabled="blocked || submitting"
             @finish="submit"
           >
-            <FormItem v-if="isCampus" label="校园身份核验说明" name="evidenceDescription">
-              <Input.TextArea
-                v-model:value="values.evidenceDescription"
-                :rows="5"
-                :maxlength="500"
-                show-count
-                placeholder="例如：某某大学某校区，计算机学院在读学生，学号为……"
-              />
-            </FormItem>
+            <CampusVerificationFields v-if="isCampus" v-model="campusValues" />
             <template v-else>
               <FormItem label="真实姓名" name="realName">
                 <Input

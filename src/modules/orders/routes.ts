@@ -3,12 +3,6 @@ import { ROUTE_NAMES } from '@/shared/constants/routes'
 
 export const orderRoutes: RouteRecordRaw[] = [
   {
-    path: '/orders',
-    name: ROUTE_NAMES.orders,
-    component: () => import('./pages/OrdersPage.vue'),
-    meta: { title: '我的订单', requiresAuth: true },
-  },
-  {
     path: '/orders/:id',
     name: ROUTE_NAMES.orderDetail,
     component: () => import('./pages/OrderDetailPage.vue'),

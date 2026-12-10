@@ -23,6 +23,47 @@ beforeEach(() => {
 })
 
 describe('市场入口与认证守卫', () => {
+  it('游客可以浏览卖家主页，私人账号入口仍要求登录', async () => {
+    const router = createTestRouter()
+    await router.push('/users/2?panel=orders')
+    expect(router.currentRoute.value.name).toBe('seller-profile')
+    expect(router.currentRoute.value.params.sellerId).toBe('2')
+    expect(document.title).toBe('卖家主页 · CampusLoop 循物')
+    await router.push('/account?panel=orders')
+    expect(router.currentRoute.value.name).toBe('login')
+  })
+  it('商品编辑要求登录并保留商品编辑地址', async () => {
+    const router = createTestRouter()
+    await router.push('/market/items/42/edit')
+    expect(router.currentRoute.value.name).toBe('login')
+    expect(router.currentRoute.value.query.redirect).toBe('/market/items/42/edit')
+  })
+  it.each(['/orders', '/favorites', '/account/items'])(
+    '已移除的独立页面 %s 显示不存在',
+    async (path) => {
+      const router = createTestRouter()
+      await router.push(path)
+      expect(router.currentRoute.value.name).toBe('not-found')
+    },
+  )
+
+  it.each(['orders', 'favorites', 'listings'])(
+    '个人主页的 %s 面板要求登录并保留返回地址',
+    async (panel) => {
+      const router = createTestRouter()
+      const target = `/account?panel=${panel}`
+      await router.push(target)
+      expect(router.currentRoute.value.name).toBe('login')
+      expect(router.currentRoute.value.query.redirect).toBe(target)
+    },
+  )
+
+  it('消息中心与历史会话统一要求登录并保留返回地址', async () => {
+    const router = createTestRouter()
+    await router.push('/messages/5')
+    expect(router.currentRoute.value.name).toBe('login')
+    expect(router.currentRoute.value.query.redirect).toBe('/messages/5')
+  })
   it('游客可以先填写发布表单，认证交由上传和提交边界控制', async () => {
     const router = createTestRouter()
     await router.push('/market/publish')

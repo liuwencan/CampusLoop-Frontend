@@ -17,6 +17,14 @@ button,
 input {
   font: inherit;
 }
+/* 按钮高度可由页面调整，内容始终在剩余空间内居中。 */
+button.ant-btn,
+a.ant-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding-block: 0;
+}
 button,
 a {
   -webkit-tap-highlight-color: transparent;

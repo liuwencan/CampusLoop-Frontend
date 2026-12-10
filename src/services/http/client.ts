@@ -10,6 +10,15 @@ interface HttpAuthBridge {
 
 let authBridge: HttpAuthBridge | undefined
 
+export function getHttpToken(): string | null {
+  return authBridge?.getToken() ?? null
+}
+
+/** 流式请求与 Axios 共用认证桥；旧请求不可清除新登录态。 */
+export function handleStreamUnauthorized(sentToken: string | null): void {
+  if (sentToken && sentToken === authBridge?.getToken()) authBridge?.onUnauthorized()
+}
+
 /** 在应用装配时注入认证能力，HTTP 层不反向导入 Pinia 或 Router。 */
 export function configureHttpAuth(bridge: HttpAuthBridge): void {
   authBridge = bridge

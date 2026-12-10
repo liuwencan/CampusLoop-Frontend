@@ -2,8 +2,10 @@ export type IdentityStatus = 'PENDING' | 'VERIFIED' | 'REJECTED' | 'REVOKED' | n
 
 export interface CampusIdentityDto {
   status: IdentityStatus
-  method: 'MANUAL' | 'EMAIL' | null
-  maskedEmail: string | null
+  studentNumber: string | null
+  realName: string | null
+  schoolName: string | null
+  campusName: string | null
   reviewReason: string | null
 }
 
@@ -13,9 +15,11 @@ export interface RealIdentityDto {
   reviewReason: string | null
 }
 
-export interface SubmitManualCampusVerificationDto {
-  evidenceDescription: string
-  materialUrl: string | null
+export interface SubmitCampusVerificationDto {
+  studentNumber: string
+  realName: string
+  schoolName: string
+  campusName: string
 }
 
 export interface SubmitRealIdentityDto {

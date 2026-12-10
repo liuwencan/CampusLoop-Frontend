@@ -1,13 +1,6 @@
-export type OrderStatus = 'PENDING_PAYMENT' | 'WAITING_HANDOVER' | 'RECEIVED' | 'COMPLETED'
+export type OrderStatus = 'PENDING_PAYMENT' | 'WAITING_HANDOVER' | 'COMPLETED' | 'CLOSED'
 
-export type OrderListStatus =
-  | 'PENDING_PAYMENT'
-  | 'WAITING_SELLER_CONFIRMATION'
-  | 'WAITING_HANDOVER'
-  | 'RECEIVED'
-  | 'COMPLETED'
-  | 'CANCELLED'
-  | 'EXPIRED'
+export type OrderListStatus = OrderStatus
 
 export interface OrderListItem {
   id: string

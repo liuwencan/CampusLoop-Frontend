@@ -2,32 +2,34 @@
 import { SafetyCertificateOutlined } from '@ant-design/icons-vue'
 import BrandMark from '@/shared/components/base/BrandMark.vue'
 import { ROUTE_NAMES } from '@/shared/constants/routes'
-import { MARKET_CATEGORIES } from '@/modules/market/constants/market'
-import type { MarketView, ProductCategory } from '@/modules/market/types/market.types'
+import type { MarketView } from '@/modules/market/types/market.types'
 
 defineProps<{
   view: MarketView | 'publish' | 'orders' | 'account' | 'my-listings'
-  activeCategory?: ProductCategory | 'all' | number
+  hideTrustStrip?: boolean
 }>()
 defineEmits<{
   navigate: [view: MarketView]
   action: [action: 'orders' | 'rules']
-  category: [value: ProductCategory | 'all']
 }>()
 </script>
 
 <template>
   <header class="market-header">
-    <div class="trust-strip">
+    <div v-if="!hideTrustStrip" class="trust-strip">
       <div class="site-shell trust-inner">
         <span class="trust-copy"
           ><SafetyCertificateOutlined /> CampusLoop 循物 · 欢迎让校园闲置循环起来</span
         >
         <nav class="quick-links" aria-label="快捷入口">
-          <RouterLink :to="{ name: ROUTE_NAMES.orders }">我的订单</RouterLink>
-          <RouterLink :to="{ name: ROUTE_NAMES.favorites }">我的收藏</RouterLink>
+          <RouterLink :to="{ name: ROUTE_NAMES.messages }">消息中心</RouterLink>
+          <RouterLink :to="{ name: ROUTE_NAMES.account, query: { panel: 'orders' } }"
+            >我的订单</RouterLink
+          >
+          <RouterLink :to="{ name: ROUTE_NAMES.account, query: { panel: 'favorites' } }"
+            >我的收藏</RouterLink
+          >
           <RouterLink :to="{ name: ROUTE_NAMES.history }">浏览历史</RouterLink>
-          <RouterLink :to="{ name: ROUTE_NAMES.verification }">身份认证</RouterLink>
         </nav>
       </div>
     </div>
@@ -46,23 +48,6 @@ defineEmits<{
         <div class="header-actions"><slot name="actions" /></div>
       </div>
     </div>
-
-    <nav class="category-nav" aria-label="商品分类">
-      <div class="site-shell category-inner">
-        <div class="category-list">
-          <button
-            v-for="item in MARKET_CATEGORIES"
-            :key="item.value"
-            type="button"
-            :class="{ active: activeCategory === item.value }"
-            :aria-current="activeCategory === item.value ? 'page' : undefined"
-            @click="$emit('category', item.value)"
-          >
-            {{ item.label }}
-          </button>
-        </div>
-      </div>
-    </nav>
   </header>
 </template>
 
@@ -82,8 +67,7 @@ defineEmits<{
   font-size: 11px;
 }
 .trust-inner,
-.main-header-inner,
-.category-inner {
+.main-header-inner {
   display: flex;
   align-items: center;
 }
@@ -139,51 +123,6 @@ defineEmits<{
   flex: 0 0 auto;
   gap: 10px;
 }
-.category-nav {
-  background: var(--color-surface);
-  border-top: 1px solid var(--color-surface-container);
-}
-.category-inner {
-  justify-content: space-between;
-  min-height: 40px;
-  gap: 18px;
-}
-.category-list {
-  display: flex;
-  align-items: stretch;
-  gap: 28px;
-  min-width: 0;
-}
-.category-list button {
-  position: relative;
-  min-height: 40px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.category-list button::after {
-  position: absolute;
-  right: 0;
-  bottom: -1px;
-  left: 0;
-  height: 2px;
-  background: transparent;
-  content: '';
-}
-.category-list button:hover,
-.category-list button.active {
-  color: var(--color-primary);
-}
-.category-list button.active {
-  font-weight: 600;
-}
-.category-list button.active::after {
-  background: var(--color-primary);
-}
 @media (max-width: 767px) {
   .site-shell {
     width: calc(100% - 32px);
@@ -209,12 +148,6 @@ defineEmits<{
   }
   .header-actions {
     margin-left: auto;
-  }
-  .category-inner {
-    overflow-x: auto;
-  }
-  .category-list {
-    gap: 22px;
   }
 }
 </style>

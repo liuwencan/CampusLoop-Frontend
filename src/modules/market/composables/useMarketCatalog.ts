@@ -9,7 +9,7 @@ import { useRouter } from 'vue-router'
 import { ROUTE_NAMES } from '@/shared/constants/routes'
 import { useDemoBrowsingStore } from '@/modules/market/stores/demo-browsing.store'
 import { conditionLabel, MARKET_PAGE_SIZE } from '@/modules/market/constants/market'
-import { mainItemImageUrl } from '@/shared/utils/item-image'
+import { itemImageUrl, mainItemImageUrl } from '@/shared/utils/item-image'
 import type {
   MarketProduct,
   MarketView,
@@ -25,6 +25,9 @@ interface MarketCatalogOptions {
 function toMarketProduct(dto: ItemListDto, categories: readonly ItemCategoryDto[]): MarketProduct {
   return {
     id: dto.id,
+    sellerId: dto.sellerId,
+    sellerName: dto.sellerNickname?.trim() || '卖家',
+    sellerAvatarUrl: itemImageUrl(dto.sellerAvatarUrl?.trim() || '') || null,
     title: dto.title,
     category: 'living',
     categoryId: dto.categoryId,

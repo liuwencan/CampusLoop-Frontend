@@ -3,12 +3,6 @@ import { ROUTE_NAMES } from '@/shared/constants/routes'
 
 export const marketRoutes: RouteRecordRaw[] = [
   {
-    path: '/account/items',
-    name: ROUTE_NAMES.myListings,
-    component: () => import('@/modules/market/pages/MyListingsPage.vue'),
-    meta: { title: '我的发布' },
-  },
-  {
     path: '/market/items/:id',
     name: ROUTE_NAMES.itemDetail,
     component: () => import('@/modules/market/pages/ItemDetailPage.vue'),
@@ -18,7 +12,7 @@ export const marketRoutes: RouteRecordRaw[] = [
     path: '/market/items/:id/edit',
     name: ROUTE_NAMES.itemEdit,
     component: () => import('@/modules/market/pages/ItemEditPage.vue'),
-    meta: { title: '编辑商品' },
+    meta: { title: '编辑商品', requiresAuth: true },
   },
   {
     path: '/market/demo/:id',

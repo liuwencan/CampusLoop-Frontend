@@ -9,7 +9,7 @@ import { ApiError } from '@/services/http/error'
 import { useMyListings } from './useMyListings'
 
 vi.mock('@/api/item/item.api', () => ({
-  itemApi: { mine: vi.fn(), detail: vi.fn(), takeOff: vi.fn(), relist: vi.fn() },
+  itemApi: { mine: vi.fn(), mineDetail: vi.fn(), takeOff: vi.fn(), relist: vi.fn() },
 }))
 const dto: MyItemDto = {
   id: 42,
@@ -20,11 +20,9 @@ const dto: MyItemDto = {
   price: 360,
   conditionLevel: '九九新',
   meetupLocation: '玉泉 · 图书馆',
-  contactVisibility: 'PARTICIPANTS',
   imageUrls: ['https://example.com/keyboard.png'],
   tradeMethod: 'MEETUP',
-  auditStatus: 'APPROVED',
-  itemStatus: 'ON_SALE',
+  status: 'ON_SALE',
 }
 let wrapper: VueWrapper | undefined
 let listings: ReturnType<typeof useMyListings>
@@ -57,17 +55,17 @@ beforeEach(() => {
   auth = useAuthStore()
   auth.clearSession()
   vi.mocked(itemApi.mine).mockResolvedValue([dto])
-  vi.mocked(itemApi.detail).mockResolvedValue(dto)
+  vi.mocked(itemApi.mineDetail).mockResolvedValue(dto)
   vi.mocked(itemApi.takeOff).mockResolvedValue(undefined)
   vi.mocked(itemApi.relist).mockResolvedValue({
     ...dto,
-    auditStatus: 'PENDING',
-    itemStatus: 'OFF_SHELF',
+    status: 'PENDING_REVIEW',
   })
 })
 afterEach(() => {
   wrapper?.unmount()
   wrapper = undefined
+  vi.useRealTimers()
 })
 
 describe('我的发布', () => {
@@ -78,7 +76,8 @@ describe('我的发布', () => {
       'on-sale': 2,
       pending: 1,
       rejected: 1,
-      inactive: 1,
+      'off-shelf': 1,
+      sold: 0,
     })
     listings.keyword.value = '  MX KEYS '
     expect(listings.visibleItems.value.map((item) => item.id)).toEqual([1])
@@ -88,7 +87,7 @@ describe('我的发布', () => {
     listings.resetFilters()
     await listings.toggleShelf(1)
     expect(listings.counts.value['on-sale']).toBe(1)
-    expect(listings.counts.value.inactive).toBe(2)
+    expect(listings.counts.value['off-shelf']).toBe(2)
     await listings.toggleShelf(1)
     expect(listings.counts.value.pending).toBe(2)
     expect(listings.feedback.value).toContain('等待审核')
@@ -104,12 +103,11 @@ describe('我的发布', () => {
       {
         ...dto,
         id: 43,
-        itemStatus: 'OFF_SHELF',
-        auditStatus: 'REJECTED',
+        status: 'REJECTED',
         rejectionReason: '请补充实拍图',
       },
-      { ...dto, id: 44, itemStatus: 'OFF_SHELF', auditStatus: 'PENDING' },
-      { ...dto, id: 45, itemStatus: 'SOLD', auditStatus: 'PENDING' },
+      { ...dto, id: 44, status: 'PENDING_REVIEW' },
+      { ...dto, id: 45, status: 'SOLD' },
     ])
     start()
     await flushPromises()
@@ -120,7 +118,8 @@ describe('我的发布', () => {
       'sold',
     ])
     expect(listings.items.value[1]?.rejectionReason).toBe('请补充实拍图')
-    listings.filter.value = 'inactive'
+    listings.filter.value = 'sold'
+    await flushPromises()
     expect(listings.visibleItems.value.map((item) => item.id)).toEqual([45])
     vi.mocked(itemApi.mine).mockResolvedValue([])
     await listings.load()
@@ -152,7 +151,7 @@ describe('我的发布', () => {
 
   it('重新上架携带完整商品资料，使用服务端返回的待审核状态', async () => {
     signIn()
-    vi.mocked(itemApi.mine).mockResolvedValue([{ ...dto, itemStatus: 'OFF_SHELF' }])
+    vi.mocked(itemApi.mine).mockResolvedValue([{ ...dto, status: 'OFF_SHELF' }])
     start()
     await flushPromises()
     await listings.toggleShelf(42)
@@ -163,7 +162,6 @@ describe('我的发布', () => {
       price: 360,
       conditionLevel: dto.conditionLevel,
       meetupLocation: dto.meetupLocation,
-      contactVisibility: dto.contactVisibility,
       imageUrls: dto.imageUrls,
     })
     expect(listings.items.value[0]?.status).toBe('pending')
@@ -176,9 +174,96 @@ describe('我的发布', () => {
     vi.mocked(itemApi.mine).mockRejectedValue(new ApiError('Not found', 'NOT_FOUND', 404))
     start()
     await flushPromises()
-    expect(listings.failure.value).toContain('接口暂未开放')
+    expect(listings.failure.value).toBe('Not found')
     expect(listings.items.value).toEqual([])
     expect(listings.loading.value).toBe(false)
+  })
+
+  it.each([
+    ['on-sale', 'ON_SALE'],
+    ['pending', 'PENDING_REVIEW'],
+    ['rejected', 'REJECTED'],
+    ['off-shelf', 'OFF_SHELF'],
+    ['sold', 'SOLD'],
+  ] as const)('切换 %s 页签发送 %s，全部页签移除状态', async (filter, status) => {
+    signIn()
+    // 查询本人商品不要求双认证通过。
+    if (auth.user) auth.user.campusVerification = null
+    start()
+    await flushPromises()
+    expect(itemApi.mine).toHaveBeenLastCalledWith({}, expect.any(AbortSignal))
+    listings.filter.value = filter
+    await flushPromises()
+    expect(itemApi.mine).toHaveBeenLastCalledWith({ status }, expect.any(AbortSignal))
+    listings.filter.value = 'all'
+    await flushPromises()
+    expect(itemApi.mine).toHaveBeenLastCalledWith({}, expect.any(AbortSignal))
+  })
+
+  it('关键词去除首尾空格，防抖查询并与状态组合，清空时移除参数', async () => {
+    vi.useFakeTimers()
+    signIn()
+    start()
+    await flushPromises()
+    listings.filter.value = 'off-shelf'
+    await flushPromises()
+    vi.mocked(itemApi.mine).mockClear()
+    vi.mocked(itemApi.mine).mockResolvedValue([{ ...dto, status: 'OFF_SHELF' }])
+    listings.keyword.value = ' 图 '
+    listings.keyword.value = ' 图书馆 '
+    expect(itemApi.mine).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(300)
+    expect(itemApi.mine).toHaveBeenCalledTimes(1)
+    expect(itemApi.mine).toHaveBeenLastCalledWith(
+      { status: 'OFF_SHELF', keyword: '图书馆' },
+      expect.any(AbortSignal),
+    )
+    listings.keyword.value = ' '
+    await vi.advanceTimersByTimeAsync(300)
+    expect(itemApi.mine).toHaveBeenLastCalledWith({ status: 'OFF_SHELF' }, expect.any(AbortSignal))
+  })
+
+  it('新筛选会取消旧请求，迟到结果不会覆盖当前页签', async () => {
+    signIn()
+    let resolve!: (items: MyItemDto[]) => void
+    vi.mocked(itemApi.mine).mockImplementationOnce(
+      () =>
+        new Promise((done) => {
+          resolve = done
+        }),
+    )
+    start()
+    const oldSignal = vi.mocked(itemApi.mine).mock.calls[0]?.[1]
+    vi.mocked(itemApi.mine).mockResolvedValue([{ ...dto, status: 'SOLD' }])
+    listings.filter.value = 'sold'
+    await flushPromises()
+    expect(oldSignal?.aborted).toBe(true)
+    resolve([dto])
+    await flushPromises()
+    expect(listings.items.value[0]?.status).toBe('sold')
+  })
+
+  it('超长关键词不请求接口，400 和 401 显示后端错误且不回退示例', async () => {
+    vi.useFakeTimers()
+    signIn()
+    start()
+    await flushPromises()
+    vi.mocked(itemApi.mine).mockClear()
+    listings.keyword.value = '字'.repeat(256)
+    await vi.advanceTimersByTimeAsync(300)
+    expect(itemApi.mine).not.toHaveBeenCalled()
+    expect(listings.failure.value).toContain('255')
+    for (const [code, status, message] of [
+      ['INVALID_ARGUMENT', 400, '参数不合法'],
+      ['AUTH_NOT_LOGIN', 401, '请先登录'],
+    ] as const) {
+      vi.mocked(itemApi.mine).mockRejectedValue(new ApiError(message, code, status))
+      listings.keyword.value = '键盘'
+      await listings.load()
+      expect(listings.failure.value).toBe(message)
+      expect(listings.items.value).toEqual([])
+      expect(listings.isDemo.value).toBe(false)
+    }
   })
 
   it('切换账号后忽略旧账号的迟到列表和操作结果', async () => {

@@ -21,9 +21,9 @@ export const authRoutes: RouteRecordRaw[] = [
     meta: { title: '个人主页', requiresAuth: true },
   },
   {
-    path: '/account/verification',
-    name: ROUTE_NAMES.verification,
-    component: () => import('./pages/VerificationCenterPage.vue'),
-    meta: { title: '身份认证中心', requiresAuth: true },
+    path: '/users/:sellerId(\\d+)',
+    name: ROUTE_NAMES.sellerProfile,
+    component: () => import('./pages/AccountPage.vue'),
+    meta: { title: '卖家主页' },
   },
 ]

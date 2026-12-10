@@ -23,6 +23,7 @@ function move(delta: number): void {
 <template>
   <section
     class="image-gallery"
+    :class="{ 'has-thumbnails': images.length > 1 }"
     aria-label="商品图片"
     @keydown.left.prevent="move(-1)"
     @keydown.right.prevent="move(1)"
@@ -74,11 +75,19 @@ function move(delta: number): void {
 
 <style scoped>
 .image-gallery {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
   min-width: 0;
 }
+.image-gallery.has-thumbnails {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+}
 .main-image {
+  grid-column: -2 / -1;
+  grid-row: 1;
   position: relative;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 1;
   overflow: hidden;
   border: 1px solid var(--color-border-soft);
   border-radius: 16px;
@@ -90,6 +99,9 @@ function move(delta: number): void {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+.main-image > img {
+  object-fit: contain;
 }
 .image-fallback {
   display: flex;
@@ -132,12 +144,18 @@ function move(delta: number): void {
   font: 500 13px/22px var(--font-mono);
 }
 .thumbnails {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
-  margin-top: 12px;
+  min-height: 0;
+  overflow-y: auto;
+  contain: size;
 }
 .thumbnails button {
+  flex-shrink: 0;
+  width: 100%;
   aspect-ratio: 4 / 3;
   overflow: hidden;
   padding: 0;
@@ -162,5 +180,34 @@ function move(delta: number): void {
   gap: 6px;
   color: var(--color-text-secondary);
   font-size: 11px;
+}
+@media (min-width: 951px) {
+  .image-gallery {
+    min-height: clamp(480px, 35vw, 656px);
+  }
+  .main-image {
+    min-height: 0;
+    aspect-ratio: auto;
+  }
+  .main-image > img {
+    position: absolute;
+    inset: 0;
+  }
+}
+@media (max-width: 767px) {
+  .image-gallery.has-thumbnails {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .main-image {
+    aspect-ratio: 4 / 3;
+  }
+  .thumbnails {
+    grid-row: 2;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: calc((100% - 36px) / 4);
+    overflow-x: auto;
+    contain: none;
+  }
 }
 </style>

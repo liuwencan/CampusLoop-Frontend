@@ -6,13 +6,13 @@ export interface PublishFormValues {
   condition?: ProductCondition
   price: number | undefined
   location: string
-  contactVisibility: 'PARTICIPANTS'
   description: string
 }
 
 export interface PublishImage {
   id: string
   file: File
+  previewUrl: string
   url: string
   status: 'uploading' | 'done' | 'error'
   progress: number

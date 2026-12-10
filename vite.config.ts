@@ -12,6 +12,12 @@ export default defineConfig(({ mode }) => {
       strictPort: true,
       // 保留 /api 前缀，与 Spring Controller 路径一致；不改动后端跨域配置。
       proxy: {
+        '/ws/chat': {
+          target: env.VITE_API_PROXY_TARGET || 'http://localhost:8082',
+          ws: true,
+          // 保留浏览器 Origin，让后端聊天 Origin 白名单校验前端来源。
+          changeOrigin: false,
+        },
         '/api': {
           target: env.VITE_API_PROXY_TARGET || 'http://localhost:8082',
           changeOrigin: true,

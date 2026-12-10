@@ -2,13 +2,7 @@
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Avatar, Dropdown, Menu, MenuItem, message } from 'ant-design-vue'
-import {
-  HeartOutlined,
-  LogoutOutlined,
-  ProfileOutlined,
-  ShoppingOutlined,
-  UserOutlined,
-} from '@ant-design/icons-vue'
+import { LogoutOutlined, MessageOutlined, UserOutlined } from '@ant-design/icons-vue'
 import { useAuthStore } from '@/modules/auth'
 import { normalizeError } from '@/services/http/error'
 import { ROUTE_NAMES } from '@/shared/constants/routes'
@@ -92,24 +86,14 @@ async function handleMenuClick({ key }: { key: string | number }): Promise<void>
         </RouterLink>
         <Menu class="market-user-menu" @click="handleMenuClick">
           <template v-if="auth.isAuthenticated">
+            <MenuItem key="messages"
+              ><RouterLink :to="{ name: ROUTE_NAMES.messages }"
+                ><MessageOutlined />消息中心</RouterLink
+              ></MenuItem
+            >
             <MenuItem key="account"
               ><RouterLink :to="{ name: ROUTE_NAMES.account }"
                 ><UserOutlined />个人主页</RouterLink
-              ></MenuItem
-            >
-            <MenuItem key="orders"
-              ><RouterLink :to="{ name: ROUTE_NAMES.orders }"
-                ><ShoppingOutlined />我买到的</RouterLink
-              ></MenuItem
-            >
-            <MenuItem key="my-listings"
-              ><RouterLink :to="{ name: ROUTE_NAMES.myListings }"
-                ><ProfileOutlined />我卖出的</RouterLink
-              ></MenuItem
-            >
-            <MenuItem key="favorites"
-              ><RouterLink :to="{ name: ROUTE_NAMES.favorites }"
-                ><HeartOutlined />我的收藏</RouterLink
               ></MenuItem
             >
             <MenuItem key="logout" danger><LogoutOutlined />退出登录</MenuItem>
