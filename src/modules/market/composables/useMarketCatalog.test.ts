@@ -4,6 +4,8 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { itemApi } from '@/api/item/item.api'
+import { favoriteApi } from '@/api/favorite/favorite.api'
+import { useAuthStore } from '@/modules/auth'
 import type { ItemListDto } from '@/api/item/item.dto'
 import { useMarketCatalog } from './useMarketCatalog'
 import { DEMO_PRODUCTS } from '@/modules/market/data/demo-products'
@@ -12,7 +14,7 @@ describe('市场商品浏览', () => {
   beforeEach(() => setActivePinia(createPinia()))
   afterEach(() => vi.restoreAllMocks())
 
-  it('将列表接口卖家信息传给卡片，并兼容缺失、空白的昵称和头像', async () => {
+  async function mountCatalog() {
     const sellerAvatarUrl = 'http://119.29.203.49:9011/campusloop/avatar/seller.jpg'
     const item: ItemListDto = {
       id: 85,
@@ -35,8 +37,8 @@ describe('市场商品浏览', () => {
       message: '',
       errorCode: null,
       data: [
-        item,
-        { ...item, id: 86, sellerNickname: null, sellerAvatarUrl: null },
+        { ...item, description: ' 全新手机支架，买来未拆封使用 ', viewCount: 44, favoriteCount: 1 },
+        { ...item, id: 86, description: null, sellerNickname: null, sellerAvatarUrl: null },
         { ...legacyItem, id: 87 },
         { ...item, id: 88, sellerNickname: '  ', sellerAvatarUrl: '  ' },
       ],
@@ -66,17 +68,61 @@ describe('市场商品浏览', () => {
       },
     )
     await flushPromises()
+    return { wrapper, catalog, sellerAvatarUrl }
+  }
+
+  it('映射描述、商品统计和卖家信息，兼容空值和缺失字段', async () => {
+    const { wrapper, catalog, sellerAvatarUrl } = await mountCatalog()
     expect(catalog.failure.value).toBe('')
     expect(catalog.visibleProducts.value[0]).toMatchObject({
       id: 85,
       sellerId: 12,
       sellerName: 'Blackl211',
+      description: '全新手机支架，买来未拆封使用',
       sellerAvatarUrl,
+      viewCount: 44,
+      favoriteCount: 1,
     })
     expect(catalog.visibleProducts.value.slice(1)).toHaveLength(3)
     for (const product of catalog.visibleProducts.value.slice(1)) {
-      expect(product).toMatchObject({ sellerId: 12, sellerName: '卖家', sellerAvatarUrl: null })
+      expect(product).toMatchObject({
+        description: '',
+        sellerId: 12,
+        sellerName: '卖家',
+        sellerAvatarUrl: null,
+      })
     }
+    wrapper.unmount()
+  })
+
+  it('收藏和取消成功后仅更新对应商品的数量，重复点击和失败不多计', async () => {
+    const { wrapper, catalog } = await mountCatalog()
+    vi.spyOn(favoriteApi, 'list').mockResolvedValue([])
+    const add = vi.spyOn(favoriteApi, 'add').mockResolvedValue(undefined)
+    vi.spyOn(favoriteApi, 'remove').mockResolvedValue(undefined)
+    const auth = useAuthStore()
+    auth.token = 'test-session'
+    auth.user = {
+      id: 1,
+      username: 'student',
+      displayName: '同学',
+      role: 'USER',
+      accountStatus: 'ACTIVE',
+      campusVerification: 'VERIFIED',
+      realVerification: 'VERIFIED',
+    }
+    await flushPromises()
+    const [product, other] = catalog.visibleProducts.value
+    await Promise.all([catalog.toggleFavorite(85), catalog.toggleFavorite(85)])
+    expect(add).toHaveBeenCalledTimes(1)
+    expect(product?.favoriteCount).toBe(2)
+    expect(other?.favoriteCount).toBeUndefined()
+    await catalog.toggleFavorite(85)
+    expect(product?.favoriteCount).toBe(1)
+    add.mockRejectedValueOnce(new Error('收藏失败'))
+    await catalog.toggleFavorite(85)
+    expect(product?.favoriteCount).toBe(1)
+    expect(catalog.favoriteIds.value).toEqual([])
     wrapper.unmount()
   })
 

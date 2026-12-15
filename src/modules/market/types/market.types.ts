@@ -18,4 +18,6 @@ export interface MarketProduct {
   location: string
   image: string
   description: string
+  viewCount?: number
+  favoriteCount?: number
 }

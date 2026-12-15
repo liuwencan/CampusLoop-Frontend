@@ -89,6 +89,7 @@ beforeEach(() => {
   vi.mocked(chatApi.unread).mockResolvedValue({ unreadCount: 2 })
   vi.mocked(connectChatSocket).mockReturnValue(vi.fn())
   store = useChatStore()
+  store.messageCenterOpen = true
 })
 afterEach(() => {
   store.stopRealtime()
@@ -96,6 +97,54 @@ afterEach(() => {
 })
 
 describe('真实聊天会话与并发消息', () => {
+  it('离开消息中心后合并新消息提醒，跨端已读清零，只查询总数', async () => {
+    store.startRealtime()
+    store.messageCenterOpen = false
+    const handlers = eventHandlers()
+    handlers.onEvent({ type: 'MESSAGE', data: message(1) })
+    handlers.onEvent({ type: 'MESSAGE', data: message(2) })
+    await vi.advanceTimersByTimeAsync(200)
+    expect(chatApi.unread).toHaveBeenCalledTimes(1)
+    expect(store.unreadCount).toBe(2)
+
+    vi.mocked(chatApi.unread).mockResolvedValue({ unreadCount: 0 })
+    handlers.onEvent({
+      type: 'READ',
+      data: {
+        conversationId: 5,
+        readerId: 1,
+        upToMessageId: 2,
+        updatedCount: 2,
+        readAt: '2026-12-10T18:03:00',
+      },
+    })
+    await vi.advanceTimersByTimeAsync(200)
+    expect(store.unreadCount).toBe(0)
+    expect(chatApi.conversations).not.toHaveBeenCalled()
+    expect(chatApi.conversation).not.toHaveBeenCalled()
+    expect(chatApi.messages).not.toHaveBeenCalled()
+  })
+  it('未读请求失败后保留原数量并重试，迟到的旧响应不能覆盖最新数量', async () => {
+    store.messageCenterOpen = false
+    store.startRealtime()
+    eventHandlers().onState('connected')
+    await vi.advanceTimersByTimeAsync(200)
+    vi.mocked(chatApi.unread).mockRejectedValueOnce(new Error('timeout'))
+    await store.synchronize()
+    expect(store.unreadCount).toBe(2)
+    vi.mocked(chatApi.unread).mockResolvedValue({ unreadCount: 3 })
+    await vi.advanceTimersByTimeAsync(15_000)
+    expect(store.unreadCount).toBe(3)
+
+    let resolveOld!: (value: { unreadCount: number }) => void
+    vi.mocked(chatApi.unread).mockReturnValueOnce(new Promise((resolve) => (resolveOld = resolve)))
+    const oldRequest = store.synchronize()
+    vi.mocked(chatApi.unread).mockResolvedValue({ unreadCount: 0 })
+    await store.synchronize()
+    resolveOld({ unreadCount: 5 })
+    await oldRequest
+    expect(store.unreadCount).toBe(0)
+  })
   it('重新进入会话刷新已缓存旧消息的已读状态', async () => {
     const outgoing = message(20, { senderId: 1, receiverId: 2 })
     vi.mocked(chatApi.messages).mockResolvedValueOnce({

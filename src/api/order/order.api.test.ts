@@ -7,6 +7,17 @@ const mock = new MockAdapter(httpClient)
 afterEach(() => mock.reset())
 
 describe('订单接口契约', () => {
+  it('申请退款使用订单 ID，正文只传退款原因', async () => {
+    mock.onPost('/business/orders/42/refund').reply((config) => {
+      expect(JSON.parse(config.data)).toEqual({ reason: '暂时不需要了' })
+      return [200, { success: true, data: { id: 42, refundStatus: 'PROCESSING' } }]
+    })
+    await expect(orderApi.refund(42, { reason: '暂时不需要了' })).resolves.toEqual({
+      id: 42,
+      refundStatus: 'PROCESSING',
+    })
+  })
+
   it('读取订单列表和详情使用后端数字 ID', async () => {
     mock.onGet('/business/orders').reply(200, { success: true, data: [] })
     mock.onGet('/business/orders/42').reply(200, { success: true, data: { id: 42 } })

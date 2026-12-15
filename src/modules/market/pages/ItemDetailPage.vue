@@ -1,12 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import {
-  RouterLink,
-  onBeforeRouteLeave,
-  onBeforeRouteUpdate,
-  useRoute,
-  useRouter,
-} from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import {
   Alert,
   Avatar,
@@ -18,6 +12,7 @@ import {
   Tag,
 } from 'ant-design-vue'
 import {
+  AppstoreOutlined,
   ArrowLeftOutlined,
   ClockCircleOutlined,
   EnvironmentOutlined,
@@ -26,14 +21,15 @@ import {
   HeartOutlined,
   MessageOutlined,
   PlusCircleOutlined,
+  StarOutlined,
   SwapOutlined,
+  TagOutlined,
 } from '@ant-design/icons-vue'
 import { useAuthStore } from '@/modules/auth'
 import { useChatStore } from '@/modules/messages'
 import { ROUTE_NAMES } from '@/shared/constants/routes'
 import BrandMark from '@/shared/components/base/BrandMark.vue'
 import ItemImageGallery from '@/modules/market/components/ItemImageGallery.vue'
-import ItemPurchaseDialog from '@/modules/market/components/ItemPurchaseDialog.vue'
 import MarketUserMenu from '@/modules/market/components/MarketUserMenu.vue'
 import { useItemDetail } from '@/modules/market/composables/useItemDetail'
 
@@ -52,29 +48,15 @@ const {
   favoriteLoading,
   favoriteReady,
   actionError,
-  purchaseOpen,
-  location,
-  submitting,
-  createdOrder,
   purchaseBlock,
   load,
   toggleFavorite,
-  openPurchase,
-  submitOrder,
-  retryPayment,
-  paymentState,
-  paymentLoading,
-  checkingPayment,
-  paymentError,
-  refreshPayment,
 } = useItemDetail(id, demo)
 const accountTarget = computed(() => ({
   name: auth.isAuthenticated ? ROUTE_NAMES.account : ROUTE_NAMES.login,
   query: auth.isAuthenticated ? {} : { redirect: route.fullPath },
 }))
-const canRequestPurchase = computed(
-  () => item.value?.onSale && item.value.approved && !createdOrder.value,
-)
+const canRequestPurchase = computed(() => item.value?.onSale && item.value.approved)
 const isOwnItem = computed(
   () => !!item.value && !item.value.demo && auth.user?.id === item.value.sellerId,
 )
@@ -97,15 +79,11 @@ function navigateMarket(): void {
   void router.push({ name: ROUTE_NAMES.market })
 }
 function buy(): void {
-  if (createdOrder.value) {
-    purchaseOpen.value = true
-    return
-  }
-  if (!item.value?.demo && !auth.isAuthenticated) {
-    void router.push(accountTarget.value)
-    return
-  }
-  openPurchase()
+  if (!item.value) return
+  void router.push({
+    name: item.value.demo ? ROUTE_NAMES.demoItemCheckout : ROUTE_NAMES.itemCheckout,
+    params: { id: item.value.id },
+  })
 }
 function favorite(): void {
   if (!item.value?.demo && !auth.isAuthenticated) {
@@ -114,8 +92,6 @@ function favorite(): void {
   }
   void toggleFavorite()
 }
-onBeforeRouteLeave(() => !submitting.value && !paymentLoading.value)
-onBeforeRouteUpdate(() => !submitting.value && !paymentLoading.value)
 </script>
 
 <template>
@@ -127,7 +103,7 @@ onBeforeRouteUpdate(() => !submitting.value && !paymentLoading.value)
           <RouterLink
             class="brand-link"
             :to="{ name: ROUTE_NAMES.market }"
-            aria-label="CampusLoop 市场首页"
+            aria-label="循物市场首页"
           >
             <BrandMark compact hide-tagline />
           </RouterLink>
@@ -184,23 +160,34 @@ onBeforeRouteUpdate(() => !submitting.value && !paymentLoading.value)
           <div class="detail-grid">
             <ItemImageGallery :images="item.images" :title="item.title" />
             <section class="detail-card" aria-labelledby="item-title">
-              <div class="item-tags">
-                <Tag :color="item.onSale ? 'success' : 'default'">{{
-                  item.onSale ? '在售' : '已下架 / 已售出'
-                }}</Tag><Tag>{{ item.categoryLabel }}</Tag>
-              </div>
               <div>
                 <h1 id="item-title">{{ item.title }}</h1>
                 <div class="price-row">
-                  <strong>¥{{ item.price.toFixed(2) }}</strong
-                  ><Tag>{{ item.condition }}</Tag>
+                  <strong>¥{{ item.price.toFixed(2) }}</strong>
+                  <div v-if="!item.demo" class="item-stats" aria-label="商品浏览与收藏统计">
+                    <span><EyeOutlined />浏览 {{ item.viewCount ?? '—' }}</span>
+                    <span><HeartOutlined />收藏 {{ item.favoriteCount ?? '—' }}</span>
+                  </div>
                 </div>
-                <div v-if="!item.demo" class="item-stats" aria-label="商品浏览与收藏统计">
-                  <span><EyeOutlined />浏览 {{ item.viewCount ?? '—' }}</span>
-                  <span><HeartOutlined />收藏 {{ item.favoriteCount ?? '—' }}</span>
-                </div>
+                <p class="item-description">{{ item.description || '卖家暂未填写描述。' }}</p>
               </div>
               <dl class="item-metadata">
+                <div>
+                  <dt><TagOutlined />商品状态</dt>
+                  <dd>
+                    <Tag class="item-status" :color="item.onSale ? 'success' : 'default'">{{
+                      item.onSale ? '在售' : '已下架 / 已售出'
+                    }}</Tag>
+                  </dd>
+                </div>
+                <div>
+                  <dt><AppstoreOutlined />类别</dt>
+                  <dd>{{ item.categoryLabel }}</dd>
+                </div>
+                <div>
+                  <dt><StarOutlined />成色</dt>
+                  <dd>{{ item.condition }}</dd>
+                </div>
                 <div>
                   <dt><EnvironmentOutlined />面交地点</dt>
                   <dd>{{ item.location || '待与卖家约定' }}</dd>
@@ -212,10 +199,6 @@ onBeforeRouteUpdate(() => !submitting.value && !paymentLoading.value)
                 <div>
                   <dt><ClockCircleOutlined />发布时间</dt>
                   <dd class="published-time">{{ item.publishedAt || '暂未提供' }}</dd>
-                </div>
-                <div class="item-description">
-                  <dt>商品描述</dt>
-                  <dd>{{ item.description || '卖家暂未填写商品描述。' }}</dd>
                 </div>
               </dl>
               <div class="seller-card">
@@ -256,12 +239,7 @@ onBeforeRouteUpdate(() => !submitting.value && !paymentLoading.value)
                 >
               </div>
               <Alert v-if="chat.actionError" type="error" show-icon :message="chat.actionError" />
-              <Alert
-                v-if="actionError && !purchaseOpen"
-                type="error"
-                show-icon
-                :message="actionError"
-              />
+              <Alert v-if="actionError" type="error" show-icon :message="actionError" />
               <p v-if="purchaseBlock && auth.isAuthenticated" class="purchase-hint">
                 {{ purchaseBlock
                 }}<RouterLink
@@ -285,40 +263,13 @@ onBeforeRouteUpdate(() => !submitting.value && !paymentLoading.value)
                   }}</Button
                 ><Button
                   type="primary"
-                  :disabled="
-                    !createdOrder &&
-                    (!canRequestPurchase || (!!purchaseBlock && auth.isAuthenticated))
-                  "
+                  :disabled="!canRequestPurchase || (!!purchaseBlock && auth.isAuthenticated)"
                   @click="buy"
-                  >{{
-                    createdOrder
-                      ? '查看订单与支付'
-                      : !canRequestPurchase
-                        ? '暂不可购买'
-                        : '立即购买'
-                  }}</Button
+                  >{{ canRequestPurchase ? '立即购买' : '暂不可购买' }}</Button
                 >
               </div>
             </section>
           </div>
-          <ItemPurchaseDialog
-            :open="purchaseOpen"
-            :item="item"
-            :location="location"
-            :submitting="submitting"
-            :failure="actionError"
-            :order="createdOrder"
-            :payment-state="paymentState"
-            :payment-loading="paymentLoading"
-            :checking-payment="checkingPayment"
-            :payment-error="paymentError"
-            :blocked="purchaseBlock"
-            @update:location="location = $event"
-            @close="purchaseOpen = false"
-            @submit="submitOrder"
-            @pay="retryPayment"
-            @check-payment="refreshPayment"
-          />
         </template>
       </main>
     </div>
@@ -422,20 +373,13 @@ onBeforeRouteUpdate(() => !submitting.value && !paymentLoading.value)
   gap: 20px;
   padding: 24px;
 }
-.item-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.item-tags .ant-tag,
-.price-row .ant-tag {
+.item-status {
   margin: 0;
   border: 0;
   border-radius: 20px;
   font-size: 11px;
 }
-.item-tags .ant-tag:not(.ant-tag-success),
-.price-row .ant-tag {
+.item-status:not(.ant-tag-success) {
   background: var(--color-surface-low);
   color: var(--color-text-secondary);
 }
@@ -446,9 +390,10 @@ h1 {
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
-.price-row {
+.price-row,
+.item-stats {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   flex-wrap: wrap;
   gap: 12px;
 }
@@ -457,20 +402,25 @@ h1 {
   font: 600 36px/44px var(--font-mono);
   letter-spacing: -0.5px;
 }
+.item-description {
+  margin: 10px 0 0;
+  font-size: 16px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .item-metadata {
   display: flex;
   flex-direction: column;
   gap: 14px;
   margin: 0;
-  padding: 18px 16px;
+  padding: 18px 0;
   border-radius: 12px;
   background: var(--color-surface);
 }
 .item-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 20px;
-  margin-top: 10px;
+  justify-content: flex-end;
+  margin-left: auto;
   color: var(--color-text-secondary);
   font-size: 12px;
 }
@@ -506,9 +456,8 @@ dd {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 16px;
-  border: 1px solid var(--color-feature-border);
-  border-radius: 12px;
+  padding: 16px 0;
+  border-block: 1px solid var(--color-feature-border);
 }
 .seller-avatar {
   flex-shrink: 0;
@@ -570,22 +519,6 @@ a.seller-profile-link:focus-visible {
 }
 .purchase-hint a {
   margin-left: 8px;
-}
-.item-metadata > .item-description {
-  flex-direction: column;
-  gap: 8px;
-  padding-top: 14px;
-  border-top: 1px solid var(--color-border-soft);
-}
-.item-description dt {
-  color: var(--color-text);
-  font-size: 13px;
-  font-weight: 600;
-}
-.item-description dd {
-  text-align: left;
-  white-space: pre-wrap;
-  line-height: 1.8;
 }
 .loading-panel {
   padding: 24px;
@@ -657,6 +590,15 @@ a.seller-profile-link:focus-visible {
   }
   h1 {
     font-size: 19px;
+  }
+}
+@media (max-width: 480px), (min-width: 951px) and (max-width: 1024px) {
+  .price-row,
+  .item-stats {
+    gap: 6px;
+  }
+  .price-row > strong {
+    font-size: 24px;
   }
 }
 </style>

@@ -26,6 +26,7 @@ npm run dev
 - Chat 通信：HTTP 接口统一使用 `/api/business/chat`，负责发送、已读和查询；WebSocket 使用一次性 `/ws-ticket` 票据连接 `/ws/chat`，负责 MESSAGE / READ 实时事件，长期令牌不进入 URL。每 30 秒心跳，断线重新申请票据并补齐缓存会话消息；不可连接时每 15 秒通过 HTTP 同步。发送失败重试保留原始 `clientMessageId` 与载荷；HTTP 结果与推送按服务端 ID / 客户端 ID 合并去重。仅在聊天消息实际显示且页面可见时上报已读。
 - `/account?panel=listings`：个人中心的“我的商品”，直接展示状态页签与商品列表，支持分页、状态筛选、编辑后提交审核、下架及重新提交上架。
 - `/account?panel=favorites`：个人主页内的收藏面板，直接展示状态筛选与收藏列表，支持取消收藏。
+- `/account?panel=history`：个人中心“足迹”下的浏览记录面板，按最近浏览顺序展示商品，支持查看详情。
 - 本人商品：按后端接口文档 6.9、6.10 对接 `GET /api/business/users/me/items` 和 `GET /api/business/users/me/items/{id}`。页签分别发送 `ON_SALE`、`PENDING_REVIEW`、`REJECTED`、`OFF_SHELF`、`SOLD`，“全部”不传 `status`。页面不提供搜索入口。列表返回数组，由前端本地分页，不发送用户 ID 或分页参数。本人详情用于非在售商品编辑回显；400、401、404 走统一错误处理，空结果不回退到示例商品。
 - 商品管理已按现有后端契约封装：`PATCH /api/business/items/{id}` 编辑，`POST /api/business/items/{id}/take-off` 下架，`POST /api/business/items/{id}/relist` 携带完整编辑内容重新提交审核；待审核及已售商品不提供编辑/上下架入口。重新上架需等待人工审核。
 - 发送短信验证码：`POST /api/business/auth/phone-code`，只传 `phone`；验证码 1 分钟有效，同号发送后冷却 60 秒。登录与注册共用同号冷却时间，切换方式或手机号后不会复用旧验证码；服务端限流以响应为准，刷新页面不能绕过后端限流。

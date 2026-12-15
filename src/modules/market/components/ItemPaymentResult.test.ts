@@ -2,29 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { ROUTE_NAMES } from '@/shared/constants/routes'
-import type { ItemDetail } from '@/modules/market/types/detail.types'
-import ItemPurchaseDialog from './ItemPurchaseDialog.vue'
+import ItemPaymentResult from './ItemPaymentResult.vue'
 
-const item: ItemDetail = {
-  id: 42,
-  title: '键盘',
-  categoryLabel: '数码电子',
-  condition: '九九新',
-  price: 360,
-  location: '图书馆',
-  description: '功能正常',
-  images: [],
-  sellerId: 2,
-  sellerName: '卖家',
-  sellerAvatarUrl: null,
-  sellerVerified: null,
-  publishedAt: null,
-  viewCount: null,
-  favoriteCount: null,
-  onSale: true,
-  approved: true,
-  demo: false,
-}
 let wrapper: VueWrapper
 afterEach(() => wrapper?.unmount())
 
@@ -32,24 +11,19 @@ function render() {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
+      { path: '/', component: { template: '<div />' } },
       { path: '/orders/:id', name: ROUTE_NAMES.orderDetail, component: { template: '<div />' } },
     ],
   })
-  wrapper = mount(ItemPurchaseDialog, {
+  wrapper = mount(ItemPaymentResult, {
     props: {
-      open: true,
-      item,
-      location: '图书馆',
-      submitting: false,
-      failure: '',
-      blocked: '',
       order: { id: 5, number: 'CO5', price: 360, deadline: '2026-12-10 10:30:00' },
       paymentState: 'pending',
       paymentLoading: false,
       checkingPayment: false,
       paymentError: '',
     },
-    global: { plugins: [router], stubs: { AModal: { template: '<section><slot /></section>' } } },
+    global: { plugins: [router] },
   })
 }
 

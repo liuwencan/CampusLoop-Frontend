@@ -19,8 +19,8 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('聊天可见性与商品状态', () => {
-  it('消息未显示或页面在后台不报告已读，消息可见后才报告边界', async () => {
+describe('聊天面板', () => {
+  function mountChatPanel() {
     vi.stubGlobal('IntersectionObserver', FakeObserver)
     vi.stubGlobal(
       'matchMedia',
@@ -29,7 +29,7 @@ describe('聊天可见性与商品状态', () => {
     const conversation = toChatConversation(
       {
         id: 5,
-        peer: { id: 2, nickname: '同学', avatarUrl: null },
+        peer: { id: 2, nickname: '同学', avatarUrl: 'https://example.com/peer.png' },
         lastMessage: null,
         unreadCount: 1,
         lastMessageAt: null,
@@ -56,17 +56,47 @@ describe('聊天可见性与商品状态', () => {
         1,
       ),
     ]
-    const wrapper = mount(ChatPanel, {
+    return mount(ChatPanel, {
       props: {
         conversation,
         draft: '',
-        selfName: '我',
+        selfName: 'Rel',
+        selfAvatar: 'https://example.com/self.png',
         loading: false,
         failure: '',
         uploading: false,
         connectionLabel: '商品咨询',
       },
     })
+  }
+
+  it('收发消息分别展示双方头像，自己未设置头像或加载失败时显示昵称首字', async () => {
+    const wrapper = mountChatPanel()
+    const conversation = wrapper.props('conversation')
+    const received = conversation.messages[0]
+    await wrapper.setProps({
+      conversation: {
+        ...conversation,
+        messages: [
+          received,
+          { ...received, id: '101', clientMessageId: 'b', sender: 'self', receiverId: 2 },
+        ],
+      },
+    })
+    const avatar = wrapper.get('.outgoing .self-avatar')
+    expect(avatar.get('img').attributes('src')).toBe('https://example.com/self.png')
+    await avatar.get('img').trigger('error')
+    expect(avatar.text()).toBe('R')
+    await wrapper.setProps({ selfAvatar: '' })
+    expect(avatar.text()).toBe('R')
+    expect(wrapper.get('.message-row .seller-avatar img').attributes('src')).toBe(
+      'https://example.com/peer.png',
+    )
+    wrapper.unmount()
+  })
+
+  it('消息未显示或页面在后台不报告已读，消息可见后才报告边界', async () => {
+    const wrapper = mountChatPanel()
     await flushPromises()
     expect(wrapper.emitted('visible')).toBeUndefined()
     vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue({ length: 1 } as DOMRectList)

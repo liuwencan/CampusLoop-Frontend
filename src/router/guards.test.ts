@@ -23,6 +23,15 @@ beforeEach(() => {
 })
 
 describe('市场入口与认证守卫', () => {
+  it('确认订单要求登录，登录后可返回原商品的下单页，示例预览对游客开放', async () => {
+    const router = createTestRouter()
+    const target = '/market/items/42/checkout'
+    await router.push(target)
+    expect(router.currentRoute.value.name).toBe('login')
+    expect(router.currentRoute.value.query.redirect).toBe(target)
+    await router.push('/market/demo/1/checkout')
+    expect(router.currentRoute.value.name).toBe('demo-item-checkout')
+  })
   it('游客可以浏览卖家主页，私人账号入口仍要求登录', async () => {
     const router = createTestRouter()
     await router.push('/users/2?panel=orders')
@@ -38,7 +47,7 @@ describe('市场入口与认证守卫', () => {
     expect(router.currentRoute.value.name).toBe('login')
     expect(router.currentRoute.value.query.redirect).toBe('/market/items/42/edit')
   })
-  it.each(['/orders', '/favorites', '/account/items'])(
+  it.each(['/orders', '/favorites', '/history', '/account/items'])(
     '已移除的独立页面 %s 显示不存在',
     async (path) => {
       const router = createTestRouter()
@@ -47,7 +56,7 @@ describe('市场入口与认证守卫', () => {
     },
   )
 
-  it.each(['orders', 'favorites', 'listings'])(
+  it.each(['orders', 'favorites', 'history', 'listings'])(
     '个人主页的 %s 面板要求登录并保留返回地址',
     async (panel) => {
       const router = createTestRouter()

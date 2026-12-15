@@ -113,7 +113,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
           <RouterLink
             class="brand-link"
             :to="{ name: ROUTE_NAMES.market }"
-            aria-label="CampusLoop 市场首页"
+            aria-label="循物市场首页"
           >
             <BrandMark compact />
           </RouterLink>
@@ -750,7 +750,6 @@ h1 {
   .brand-link :deep(.brand-icon) {
     width: 28px;
     height: 28px;
-    font-size: 17px;
   }
   .brand-link :deep(.brand-copy strong) {
     font-size: 12px;

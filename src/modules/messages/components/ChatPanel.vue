@@ -10,6 +10,7 @@ const props = defineProps<{
   conversation: ChatConversation
   draft: string
   selfName: string
+  selfAvatar: string
   loading: boolean
   failure: string
   uploading: boolean
@@ -144,7 +145,7 @@ watch(
         <Avatar
           :size="34"
           :class="item.sender === 'self' ? 'self-avatar' : 'seller-avatar'"
-          :src="item.sender === 'seller' ? conversation.peerAvatar || undefined : undefined"
+          :src="(item.sender === 'self' ? selfAvatar : conversation.peerAvatar) || undefined"
           >{{
             item.sender === 'self' ? selfName.slice(0, 1) : conversation.peerName.slice(0, 1)
           }}</Avatar

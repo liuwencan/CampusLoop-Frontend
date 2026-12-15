@@ -8,7 +8,7 @@ export default defineConfig(({ mode }) => {
     plugins: [vue()],
     resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
     server: {
-      port: 5173,
+      port: 5174,
       strictPort: true,
       // 保留 /api 前缀，与 Spring Controller 路径一致；不改动后端跨域配置。
       proxy: {

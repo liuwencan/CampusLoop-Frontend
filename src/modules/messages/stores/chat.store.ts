@@ -26,6 +26,7 @@ import { normalizeError } from '@/services/http/error'
 export const useChatStore = defineStore('chat', () => {
   const auth = useAuthStore()
   const conversations = ref<ChatConversation[]>([])
+  const messageCenterOpen = ref(false)
   const unreadCount = ref(0)
   const loading = ref(false)
   const opening = ref(false)
@@ -41,6 +42,8 @@ export const useChatStore = defineStore('chat', () => {
     ),
   )
   let epoch = 0
+  let unreadRequest = 0
+  let retryUnread = false
   let page = 0
   let stopSocket: (() => void) | undefined
   let pollTimer: ReturnType<typeof setInterval> | undefined
@@ -61,6 +64,7 @@ export const useChatStore = defineStore('chat', () => {
     return conversations.value.find((item) => item.id === id)
   }
   function stopRealtime(): void {
+    document.removeEventListener('visibilitychange', onVisibility)
     stopSocket?.()
     stopSocket = undefined
     clearInterval(pollTimer)
@@ -68,12 +72,13 @@ export const useChatStore = defineStore('chat', () => {
     refreshTimer = undefined
   }
   watch(
-    () => [auth.token, auth.user?.id],
+    [() => auth.token, () => auth.user?.id],
     () => {
       epoch++
       stopRealtime()
       conversations.value = []
       unreadCount.value = 0
+      retryUnread = false
       loading.value = false
       opening.value = false
       connection.value = 'disconnected'
@@ -180,22 +185,37 @@ export const useChatStore = defineStore('chat', () => {
   }
 
   async function refreshUnread(): Promise<void> {
+    if (!auth.isAuthenticated) return
     const current = epoch
-    const result = await chatApi.unread()
-    if (valid(current)) unreadCount.value = result.unreadCount
+    const request = ++unreadRequest
+    try {
+      const result = await chatApi.unread()
+      if (!valid(current) || request !== unreadRequest) return
+      unreadCount.value = result.unreadCount
+      retryUnread = false
+    } catch {
+      // 保留上次成功的数量，下一轮轮询重试，不影响会话列表。
+      if (valid(current) && request === unreadRequest) retryUnread = true
+    }
   }
   function scheduleRefresh(): void {
     if (refreshTimer) return
     refreshTimer = setTimeout(() => {
       refreshTimer = undefined
-      void refreshList()
+      if (messageCenterOpen.value && !loading.value) void refreshList()
+      else void refreshUnread()
     }, 200)
   }
   async function refreshList(more = false): Promise<void> {
     if (!auth.isAuthenticated || loading.value) return
     const current = epoch
+    if (!more) {
+      clearTimeout(refreshTimer)
+      refreshTimer = undefined
+    }
     loading.value = true
     listError.value = ''
+    const unread = refreshUnread()
     try {
       const nextPage = more ? page + 1 : 1
       const result = await chatApi.conversations(nextPage)
@@ -203,12 +223,12 @@ export const useChatStore = defineStore('chat', () => {
       result.data.forEach(upsert)
       page = more ? nextPage : Math.max(1, page)
       hasMoreConversations.value = page < result.totalPage
-      await refreshUnread()
     } catch (error) {
       if (valid(current)) listError.value = normalizeError(error).message
     } finally {
       if (valid(current)) loading.value = false
     }
+    await unread
   }
 
   async function openItem(itemId: number): Promise<string | null> {
@@ -339,11 +359,13 @@ export const useChatStore = defineStore('chat', () => {
   }
 
   async function synchronize(): Promise<void> {
+    if (!messageCenterOpen.value) return refreshUnread()
     if (syncing || !auth.isAuthenticated) return
     const current = epoch
     syncing = true
     try {
       await refreshList()
+      if (!valid(current) || !messageCenterOpen.value) return
       await Promise.all(
         conversations.value
           .filter((item) => item.initialized)
@@ -371,29 +393,38 @@ export const useChatStore = defineStore('chat', () => {
         upsert(detail)
       }
       mergeMessages(id, [dto])
-      scheduleRefresh()
     } catch (error) {
       if (valid(current)) listError.value = normalizeError(error).message
     }
+  }
+  function onVisibility(): void {
+    if (document.visibilityState === 'visible') void synchronize()
   }
   function startRealtime(): void {
     stopRealtime()
     if (!auth.isAuthenticated) return
     const current = epoch
+    document.addEventListener('visibilitychange', onVisibility)
+    if (!messageCenterOpen.value) scheduleRefresh()
     stopSocket = connectChatSocket({
       onState: (state) => {
         if (valid(current)) connection.value = state
       },
       onReady: () => {
-        if (valid(current)) void synchronize()
+        if (!valid(current)) return
+        if (messageCenterOpen.value) void synchronize()
+        else scheduleRefresh()
       },
       onEvent: (event) => {
         if (!valid(current)) return
-        if (event.type === 'MESSAGE') void receiveMessage(event.data)
-        if (event.type === 'READ') {
-          applyRead(event.data)
-          scheduleRefresh()
-        }
+        if (event.type === 'MESSAGE') {
+          if (messageCenterOpen.value) void receiveMessage(event.data)
+          else if (event.data.receiverId !== auth.user?.id) return
+        } else if (event.type === 'READ') {
+          if (messageCenterOpen.value) applyRead(event.data)
+          else if (event.data.readerId !== auth.user?.id) return
+        } else return
+        scheduleRefresh()
       },
       onError: (error) => {
         if (!valid(current)) return
@@ -401,8 +432,9 @@ export const useChatStore = defineStore('chat', () => {
       },
     })
     pollTimer = setInterval(() => {
-      if (connection.value !== 'connected' && document.visibilityState === 'visible')
-        void synchronize()
+      if (document.visibilityState !== 'visible') return
+      if (connection.value !== 'connected') void synchronize()
+      else if (retryUnread) void refreshUnread()
     }, 15_000)
   }
 
@@ -511,6 +543,7 @@ export const useChatStore = defineStore('chat', () => {
 
   return {
     conversations: sortedConversations,
+    messageCenterOpen,
     unreadCount,
     loading,
     opening,

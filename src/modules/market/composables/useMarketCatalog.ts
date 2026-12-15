@@ -36,7 +36,9 @@ function toMarketProduct(dto: ItemListDto, categories: readonly ItemCategoryDto[
     price: Number(dto.price),
     location: dto.meetupLocation || '校内面交地点待约定',
     image: mainItemImageUrl(dto.mainImageUrl),
-    description: '',
+    viewCount: dto.viewCount ?? undefined,
+    favoriteCount: dto.favoriteCount ?? undefined,
+    description: dto.description?.trim() ?? '',
   }
 }
 
@@ -59,6 +61,7 @@ export function useMarketCatalog(
   const { favoriteIds, historyIds } = storeToRefs(browsing)
   const selectedProduct = ref<MarketProduct | null>(null)
   const liveProducts = ref<MarketProduct[]>([])
+  const pendingFavorites = new Set<number>()
   const categories = ref<ItemCategoryDto[]>([])
   const loading = ref(false)
   const failure = ref('')
@@ -246,17 +249,25 @@ export function useMarketCatalog(
       await router?.push({ name: ROUTE_NAMES.login, query: { redirect: '/market' } })
       return
     }
-    if (loading.value) return
+    if (loading.value || pendingFavorites.has(id)) return
+    const product = liveProducts.value.find((item) => item.id === id)
+    if (!product) return
+    pendingFavorites.add(id)
     const wasFavorite = favoriteIds.value.includes(id)
-    const next = wasFavorite
-      ? favoriteIds.value.filter((value) => value !== id)
-      : [...favoriteIds.value, id]
-    favoriteIds.value = next
+    const revision = favoriteRevision
     try {
       await (wasFavorite ? favoriteApi.remove(id) : favoriteApi.add(id))
+      if (revision !== favoriteRevision) return
+      favoriteIds.value = wasFavorite
+        ? favoriteIds.value.filter((value) => value !== id)
+        : [...favoriteIds.value, id]
+      if (product.favoriteCount != null) {
+        product.favoriteCount = Math.max(0, product.favoriteCount + (wasFavorite ? -1 : 1))
+      }
     } catch (error) {
-      favoriteIds.value = wasFavorite ? [...next, id] : next.filter((value) => value !== id)
-      failure.value = normalizeError(error).message
+      if (revision === favoriteRevision) failure.value = normalizeError(error).message
+    } finally {
+      pendingFavorites.delete(id)
     }
   }
   function previewProduct(product: MarketProduct): void {

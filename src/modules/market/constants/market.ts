@@ -21,6 +21,12 @@ export const CONDITION_LABELS: Record<string, string> = {
 export function conditionLabel(value: string): string {
   return CONDITION_LABELS[value] || value
 }
+export const CONDITION_TAG_COLORS: Record<string, string> = {
+  全新: 'green',
+  九九新: 'cyan',
+  九五新: 'blue',
+  九成新: 'orange',
+}
 export const CONDITION_OPTIONS: { value: ProductCondition | 'all'; label: string }[] = [
   { value: 'all', label: '全部成色' },
   ...Object.entries(CONDITION_LABELS).map(([value, label]) => ({ value, label })),

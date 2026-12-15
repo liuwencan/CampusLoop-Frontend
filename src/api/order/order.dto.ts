@@ -2,6 +2,21 @@ export interface CreateOrderDto {
   meetupLocation: string
 }
 
+export interface RefundRequestDto {
+  reason: string
+}
+
+export interface ItemSnapshotDto {
+  id: number
+  title: string
+  description: string | null
+  price: number | string
+  categoryName: string | null
+  conditionLevel: string
+  imageUrls: string[]
+  createdAt: string | null
+}
+
 export interface OrderDto {
   id: number
   orderNo: string
@@ -14,15 +29,18 @@ export interface OrderDto {
   itemImageUrls: string[]
   itemPrice: number | string
   orderStatus: 'PENDING_PAYMENT' | 'WAITING_HANDOVER' | 'COMPLETED' | 'CLOSED'
-  paymentStatus: 'UNPAID' | 'PAID' | 'CLOSED'
-  refundStatus?: string
+  paymentStatus: 'UNPAID' | 'PAID' | 'PAYMENT_FAILED' | 'CLOSED'
+  refundStatus?: 'NONE' | 'PROCESSING' | 'FAILED' | 'SUCCESS'
   paymentDeadlineAt: string
-  snapshot: {
-    title: string
-    description: string | null
-    conditionLevel: string
-    imageUrls: string[]
-    price: number | string
-  } | null
+  createdAt?: string
+  paidAt?: string | null
+  alipayTradeNo?: string | null
+  refundNo?: string | null
+  refundReason?: string | null
+  refundedAt?: string | null
+  completedAt?: string | null
+  closedAt?: string | null
+  closeReason?: string | null
+  snapshot: ItemSnapshotDto | null
   meetupLocation?: string
 }

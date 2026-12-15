@@ -1,18 +1,19 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-import { Avatar } from 'ant-design-vue'
-import {
-  EnvironmentOutlined,
-  HeartFilled,
-  HeartOutlined,
-  PictureOutlined,
-  UserOutlined,
-} from '@ant-design/icons-vue'
+import { computed, ref, watch } from 'vue'
+import { Avatar, Tag, Tooltip } from 'ant-design-vue'
+import { HeartFilled, HeartOutlined, PictureOutlined, UserOutlined } from '@ant-design/icons-vue'
 import type { MarketProduct } from '@/modules/market/types/market.types'
-import { conditionLabel } from '@/modules/market/constants/market'
+import { CONDITION_TAG_COLORS, conditionLabel } from '@/modules/market/constants/market'
 
 const props = defineProps<{ product: MarketProduct; favorite: boolean }>()
 defineEmits<{ favorite: [id: number]; preview: [product: MarketProduct] }>()
+const condition = computed(() => conditionLabel(props.product.condition))
+const descriptionOverflow = ref(false)
+function checkDescriptionOverflow(event: MouseEvent): void {
+  const element = event.currentTarget as HTMLElement
+  descriptionOverflow.value = element.scrollWidth > element.clientWidth
+}
+
 const imageFailed = ref(false)
 const imageSource = ref(props.product.image)
 watch(
@@ -61,10 +62,29 @@ function handleImageError(): void {
         <HeartFilled v-if="favorite" /><HeartOutlined v-else />
       </button>
     </div>
-    <button class="product-title" @click="$emit('preview', product)">{{ product.title }}</button>
+    <div class="product-title-row">
+      <button class="product-title" :title="product.title" @click="$emit('preview', product)">
+        {{ product.title }}
+      </button>
+      <div class="product-stats">
+        <span>浏览 {{ product.viewCount ?? '—' }}</span>
+        <span>收藏 {{ product.favoriteCount ?? '—' }}</span>
+      </div>
+    </div>
+    <Tooltip
+      v-if="product.description"
+      :title="descriptionOverflow ? product.description : undefined"
+      :overlay-inner-style="{ maxHeight: '40vh', overflowY: 'auto', whiteSpace: 'pre-wrap' }"
+    >
+      <p class="product-description" @mouseenter="checkDescriptionOverflow">
+        {{ product.description }}
+      </p>
+    </Tooltip>
     <div class="product-price-row">
       <strong class="product-price">¥{{ product.price.toFixed(2) }}</strong>
-      <span class="condition-tag">{{ conditionLabel(product.condition) }}</span>
+      <Tag class="condition-tag" :color="CONDITION_TAG_COLORS[condition]" :title="condition">{{
+        condition
+      }}</Tag>
     </div>
     <div class="product-seller" aria-label="卖家信息">
       <Avatar
@@ -76,11 +96,6 @@ function handleImageError(): void {
         <template #icon><UserOutlined /></template>
       </Avatar>
       <span class="seller-name" :title="product.sellerName">{{ product.sellerName }}</span>
-    </div>
-    <div class="product-footer">
-      <span class="product-location" :title="product.location"
-        ><EnvironmentOutlined />{{ product.location }}</span
-      >
       <span class="sale-tag">在售</span>
     </div>
   </article>
@@ -88,6 +103,8 @@ function handleImageError(): void {
 
 <style scoped>
 .product-card {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   padding: 10px;
   border: 1px solid var(--color-border-soft);
@@ -160,13 +177,19 @@ function handleImageError(): void {
 .favorite-button.selected {
   color: var(--color-error);
 }
+.product-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 10px 2px 0;
+  line-height: 20px;
+}
 .product-title {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  min-width: 0;
   overflow: hidden;
-  min-height: 40px;
-  margin: 8px 2px 6px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   padding: 0;
   border: 0;
   background: none;
@@ -174,18 +197,37 @@ function handleImageError(): void {
   text-align: left;
   font-size: 13px;
   font-weight: 600;
-  line-height: 20px;
+  line-height: inherit;
   cursor: pointer;
 }
 .product-title:hover {
   color: var(--color-primary);
+}
+.product-stats {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+  white-space: nowrap;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.product-description {
+  margin: 3px 2px 0;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 18px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .product-price-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  margin: 0 2px 6px;
+  margin: auto 2px 0;
+  padding-top: 8px;
 }
 .product-price {
   font-family: var(--font-mono);
@@ -196,26 +238,29 @@ function handleImageError(): void {
 }
 .condition-tag,
 .sale-tag {
-  flex-shrink: 0;
   padding: 1px 8px;
   border-radius: 20px;
   font-size: 11px;
   line-height: 17px;
 }
 .condition-tag {
-  background: var(--color-surface-low);
-  color: var(--color-text-secondary);
+  min-width: 0;
+  margin-inline-end: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .sale-tag {
+  flex-shrink: 0;
+  margin-left: auto;
   background: var(--color-success-surface);
   color: var(--color-success);
 }
 .product-seller {
   display: flex;
+  min-width: 0;
   align-items: center;
   gap: 6px;
-  min-width: 0;
-  margin: 8px 2px;
+  margin: 8px 2px 0;
   color: var(--color-text-secondary);
   font-size: 12px;
 }
@@ -230,49 +275,28 @@ function handleImageError(): void {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.product-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 2px 0;
-  border-top: 1px solid var(--color-surface-container);
-}
-.product-location {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  color: var(--color-text-secondary);
-  font-size: 12px;
-}
 @media (max-width: 480px) {
   .product-card {
     padding: 8px;
     border-radius: 12px;
   }
-  .product-title {
-    min-height: 44px;
-    font-size: 12px;
+  .product-title-row {
     margin-inline: 0;
+  }
+  .product-title {
+    font-size: 12px;
+  }
+  .product-stats {
+    gap: 5px;
+    font-size: 11px;
   }
   .product-price {
     font-size: 15px;
   }
+  .product-description,
   .product-seller {
     margin-inline: 0;
     font-size: 11px;
-  }
-  .product-footer {
-    padding-inline: 0;
-    gap: 3px;
-  }
-  .product-location {
-    font-size: 10px;
-    gap: 2px;
   }
   .sale-tag {
     padding-inline: 5px;

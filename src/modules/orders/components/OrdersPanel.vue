@@ -10,6 +10,7 @@ import { orderApi } from '@/api/order/order.api'
 import type { OrderDto } from '@/api/order/order.dto'
 import { normalizeError } from '@/services/http/error'
 import type { OrderListItem, OrderListStatus } from '../types/order.types'
+import { refundLabel } from '../model/order.mapper'
 
 type Filter = 'ALL' | OrderListStatus
 const router = useRouter()
@@ -56,7 +57,7 @@ function toOrderListItem(order: OrderDto): OrderListItem {
     title: order.snapshot?.title || order.itemTitle || '商品快照',
     location: order.meetupLocation || '待约定面交地点',
     price: Number(order.orderAmount),
-    refund: order.refundStatus || '无退款',
+    refund: refundLabel(order.refundStatus),
     image: itemImageUrl(order.itemImageUrls[0] || ''),
   }
 }

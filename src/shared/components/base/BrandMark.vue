@@ -1,16 +1,16 @@
 <script setup lang="ts">
-import { SyncOutlined } from '@ant-design/icons-vue'
+import brandMark from '@/assets/brand/mark.svg'
 
 defineProps<{ compact?: boolean; hideTagline?: boolean }>()
 </script>
 
 <template>
-  <div class="brand" :class="{ compact }" aria-label="CampusLoop 循物，校园二手交易平台">
-    <span class="brand-icon" aria-hidden="true"><SyncOutlined /></span>
-    <span class="brand-copy"
-      ><strong>{{ compact ? 'CampusLoop' : 'CampusLoop 循物' }}</strong
-      ><span v-if="!hideTagline">{{ compact ? '循物 · 校园二手' : '校园二手交易平台' }}</span></span
-    >
+  <div class="brand" :class="{ compact }">
+    <img class="brand-icon" :src="brandMark" alt="" />
+    <span class="brand-copy">
+      <strong>循物</strong>
+      <span v-if="!hideTagline">{{ compact ? '校园二手交易平台' : '校园二手交易平台' }}</span>
+    </span>
   </div>
 </template>
 
@@ -21,15 +21,9 @@ defineProps<{ compact?: boolean; hideTagline?: boolean }>()
   gap: 12px;
 }
 .brand-icon {
-  display: grid;
-  place-items: center;
   width: 40px;
   height: 40px;
   flex-shrink: 0;
-  border-radius: var(--radius-feature);
-  color: var(--color-surface);
-  background: var(--color-primary);
-  font-size: 22px;
 }
 .brand-copy {
   display: flex;
@@ -52,7 +46,6 @@ defineProps<{ compact?: boolean; hideTagline?: boolean }>()
 .compact .brand-icon {
   width: 36px;
   height: 36px;
-  font-size: 20px;
 }
 .compact .brand-copy strong {
   font-size: 14px;

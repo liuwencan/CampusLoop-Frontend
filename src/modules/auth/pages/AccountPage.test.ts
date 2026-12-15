@@ -3,6 +3,7 @@ import { createPinia } from 'pinia'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { itemApi } from '@/api/item/item.api'
+import { historyApi } from '@/api/history/history.api'
 import { identityApi } from '@/api/identity/identity.api'
 import type { ItemDetailDto } from '@/api/item/item.dto'
 import { useAuthStore } from '@/modules/auth'
@@ -15,6 +16,7 @@ vi.mock('@/api/item/item.api', () => ({
   itemApi: { list: vi.fn(), detail: vi.fn(), categories: vi.fn(), mine: vi.fn() },
 }))
 vi.mock('@/api/favorite/favorite.api', () => ({ favoriteApi: { list: async () => [] } }))
+vi.mock('@/api/history/history.api', () => ({ historyApi: { list: vi.fn(), clear: vi.fn() } }))
 vi.mock('@/api/identity/identity.api', () => ({
   identityApi: { campusStatus: vi.fn(), realStatus: vi.fn() },
 }))
@@ -101,7 +103,6 @@ async function render(path: string, guest = false) {
         MarketUserMenu: true,
         IdentityVerificationDialog: true,
         ChangePasswordDialog: true,
-        ItemPurchaseDialog: true,
         ItemImageGallery: true,
       },
     },
@@ -114,6 +115,7 @@ function expectPublicProfile(): void {
   expect(wrapper!.get('#profile-title').text()).toBe('卖家B')
   expect(wrapper!.get('.profile-avatar img').attributes('src')).toBe(item.sellerAvatarUrl)
   expect(wrapper!.findAll('.side-link').map((link) => link.text())).toEqual(['个人主页'])
+  expect(wrapper!.get('.side-navigation').text()).not.toContain('足迹')
   expect(wrapper!.find('.profile-details').exists()).toBe(false)
   expect(wrapper!.find('.profile-handle').exists()).toBe(false)
   expect(wrapper!.text()).not.toContain('买家A')
@@ -122,6 +124,7 @@ function expectPublicProfile(): void {
   expect(identityApi.campusStatus).not.toHaveBeenCalled()
   expect(identityApi.realStatus).not.toHaveBeenCalled()
   expect(itemApi.mine).not.toHaveBeenCalled()
+  expect(historyApi.list).not.toHaveBeenCalled()
 }
 
 describe('卖家主页与本人主页的可见边界', () => {
@@ -142,7 +145,7 @@ describe('卖家主页与本人主页的可见边界', () => {
     expect(router.currentRoute.value.name).toBe(ROUTE_NAMES.itemDetail)
   })
 
-  it.each(['profile', 'orders', 'favorites', 'listings'])(
+  it.each(['profile', 'orders', 'favorites', 'history', 'listings'])(
     '手动添加 panel=%s 仍只能查看他人的公开主页',
     async (panel) => {
       await render(`/users/2?panel=${panel}`)
@@ -159,15 +162,43 @@ describe('卖家主页与本人主页的可见边界', () => {
     await render(path)
     expect(wrapper!.get('#profile-title').text()).toBe('买家A')
     expect(wrapper!.get('.profile-handle').text()).toBe('@buyer-a')
-    expect(wrapper!.findAll('.side-link').map((link) => link.text())).toEqual([
+    expect(wrapper!.findAll('.side-navigation > *').map((entry) => entry.text())).toEqual([
+      '个人中心',
       '个人主页',
       '个人资料',
+      '我的交易',
       '我的商品',
       '我的订单',
+      '足迹',
       '我的收藏',
+      '浏览记录',
       '返回市场',
     ])
     expect(wrapper!.text()).toContain('已认证')
+  })
+
+  it('从收藏切换到浏览记录时保留个人中心导航，右侧直接展示最近浏览列表', async () => {
+    vi.mocked(historyApi.list).mockResolvedValue([item])
+    const { router } = await render('/account?panel=favorites')
+    const sidebar = wrapper!.get('.profile-sidebar').element
+    const navigation = wrapper!.findAll('button.side-link')
+    expect(historyApi.list).not.toHaveBeenCalled()
+    await navigation.find((button) => button.text() === '浏览记录')!.trigger('click')
+    await vi.waitFor(() =>
+      expect(wrapper!.find('#profile-content .history-card').exists()).toBe(true),
+    )
+    expect(router.currentRoute.value.fullPath).toBe('/account?panel=history')
+    expect(wrapper!.get('.profile-sidebar').element).toBe(sidebar)
+    expect(wrapper!.get('.side-link.active').text()).toBe('浏览记录')
+    expect(wrapper!.get('.history-card').text()).toContain(item.title)
+    expect(wrapper!.get('.history-card a').attributes('href')).toBe('/market/items/42')
+    const history = wrapper!.get('#history-content')
+    expect(history.get('.group-heading').text()).toContain('最近浏览')
+    expect(history.find('input').exists()).toBe(false)
+    expect(history.text()).not.toContain('清空全部记录')
+    await navigation.find((button) => button.text() === '我的收藏')!.trigger('click')
+    await vi.waitFor(() => expect(wrapper!.find('#favorites-content').exists()).toBe(true))
+    expect(wrapper!.find('#history-content').exists()).toBe(false)
   })
 
   it('点击自己商品的头像进入本人主页', async () => {
@@ -176,7 +207,7 @@ describe('卖家主页与本人主页的可见边界', () => {
     await wrapper!.get('.seller-profile-link').trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.name).toBe(ROUTE_NAMES.account)
-    expect(wrapper!.findAll('.side-link')).toHaveLength(6)
+    expect(wrapper!.findAll('.side-link')).toHaveLength(7)
   })
 
   it('从本人主页切到其他卖家时隐藏导航，并重新按卖家 ID 查询商品', async () => {

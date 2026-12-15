@@ -50,25 +50,18 @@ function openProduct(product: MarketProduct): void {
   void router.push({ name: ROUTE_NAMES.itemDetail, params: { id: product.id } })
 }
 function navigateMarket(view: 'market' | 'favorites' | 'history'): void {
-  if (view === 'favorites') {
-    void router.push({ name: ROUTE_NAMES.account, query: { panel: 'favorites' } })
+  if (view === 'favorites' || view === 'history') {
+    void router.push({ name: ROUTE_NAMES.account, query: { panel: view } })
     return
   }
-  void router.push({ name: view === 'history' ? ROUTE_NAMES.history : ROUTE_NAMES.market })
+  void router.push({ name: ROUTE_NAMES.market })
 }
 watch(
   () => [route.query.view, route.query.keyword],
   () => {
     const nextView = route.query.view
-    if (nextView === 'history') {
-      void router.replace({
-        name: ROUTE_NAMES.history,
-        query: typeof route.query.keyword === 'string' ? { keyword: route.query.keyword } : {},
-      })
-      return
-    }
-    if (nextView === 'favorites') {
-      void router.replace({ name: ROUTE_NAMES.account, query: { panel: 'favorites' } })
+    if (nextView === 'history' || nextView === 'favorites') {
+      void router.replace({ name: ROUTE_NAMES.account, query: { panel: nextView } })
       return
     }
     switchView('market')

@@ -7,6 +7,7 @@ import { useAuthStore } from '@/modules/auth'
 import { MarketUserMenu } from '@/modules/market'
 import BrandMark from '@/shared/components/base/BrandMark.vue'
 import { ROUTE_NAMES } from '@/shared/constants/routes'
+import { itemImageUrl } from '@/shared/utils/item-image'
 import ConversationList from '@/modules/messages/components/ConversationList.vue'
 import ChatPanel from '@/modules/messages/components/ChatPanel.vue'
 import { useChatStore } from '@/modules/messages/stores/chat.store'
@@ -15,6 +16,7 @@ import { useChatImageUpload } from '@/modules/messages/composables/useChatImageU
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const selfAvatar = computed(() => itemImageUrl(auth.user?.avatarUrl || ''))
 const chat = useChatStore()
 const imageUpload = useChatImageUpload()
 const connectionLabel = computed(() =>
@@ -70,18 +72,13 @@ function markVisible(messageId: number): void {
       void chat.markVisibleRead(id, messageId)
   }, 250)
 }
-function onVisibility(): void {
-  if (document.visibilityState === 'visible') void chat.synchronize()
-}
 onMounted(() => {
+  chat.messageCenterOpen = true
   void chat.refreshList()
-  chat.startRealtime()
-  document.addEventListener('visibilitychange', onVisibility)
 })
 onBeforeUnmount(() => {
   clearTimeout(readTimer)
-  chat.stopRealtime()
-  document.removeEventListener('visibilitychange', onVisibility)
+  chat.messageCenterOpen = false
 })
 </script>
 
@@ -90,10 +87,7 @@ onBeforeUnmount(() => {
     <a class="skip-link" href="#message-workspace">跳到消息中心</a>
     <header class="messages-header">
       <div class="header-inner">
-        <RouterLink
-          class="brand-link"
-          :to="{ name: ROUTE_NAMES.market }"
-          aria-label="CampusLoop 市场首页"
+        <RouterLink class="brand-link" :to="{ name: ROUTE_NAMES.market }" aria-label="循物市场首页"
           ><BrandMark compact hide-tagline
         /></RouterLink>
         <div class="header-divider" />
@@ -129,6 +123,7 @@ onBeforeUnmount(() => {
           v-model:draft="draft"
           :conversation="selected"
           :self-name="auth.user?.displayName || '我'"
+          :self-avatar="selfAvatar"
           :loading="!!chat.loadingMessages[routeId]"
           :failure="chat.messageErrors[routeId] || ''"
           :uploading="imageUpload.uploading.value"
@@ -177,6 +172,8 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .messages-page {
+  --header-height: 68px;
+  --main-padding: 12px;
   min-height: 100dvh;
   background: var(--color-background);
 }
@@ -188,9 +185,9 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 22px;
-  width: min(1360px, calc(100% - 64px));
-  min-height: 76px;
-  margin: auto;
+  width: min(1560px, calc(100% - 48px));
+  min-height: var(--header-height);
+  margin: 0 auto;
 }
 .brand-link {
   color: var(--color-text);
@@ -225,12 +222,12 @@ onBeforeUnmount(() => {
 .messages-main {
   width: min(1360px, calc(100% - 64px));
   margin: auto;
-  padding: 12px 0;
+  padding: var(--main-padding) 0;
 }
 .message-workspace {
   display: grid;
   grid-template-columns: 340px minmax(0, 1fr);
-  height: clamp(590px, calc(100dvh - 100px), 900px);
+  height: clamp(590px, calc(100dvh - var(--header-height) - 1px - 2 * var(--main-padding)), 900px);
   min-height: 0;
   overflow: hidden;
   border: 1px solid var(--color-border-soft);
@@ -261,15 +258,17 @@ onBeforeUnmount(() => {
   .message-workspace {
     grid-template-columns: 275px minmax(0, 1fr);
   }
-  .header-inner,
   .messages-main {
     width: calc(100% - 40px);
   }
 }
 @media (max-width: 767px) {
+  .messages-page {
+    --header-height: 60px;
+    --main-padding: 0px;
+  }
   .header-inner {
-    width: calc(100% - 28px);
-    min-height: 64px;
+    width: calc(100% - 32px);
     gap: 12px;
   }
   .header-inner nav {
@@ -282,11 +281,10 @@ onBeforeUnmount(() => {
   }
   .messages-main {
     width: 100%;
-    padding: 0;
   }
   .message-workspace {
     display: flex;
-    height: calc(100dvh - 65px);
+    height: calc(100dvh - var(--header-height) - 1px);
     min-height: 0;
     border: 0;
     border-radius: 0;

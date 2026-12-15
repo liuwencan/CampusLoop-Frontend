@@ -1,15 +1,29 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { Button } from 'ant-design-vue'
+import { Badge, Button } from 'ant-design-vue'
 import { MessageOutlined, PlusCircleOutlined, RobotOutlined } from '@ant-design/icons-vue'
 import { AssistantChatPanel } from '@/modules/assistant'
+import { useAuthStore } from '@/modules/auth'
+import { useChatStore } from '@/modules/messages'
 import { ROUTE_NAMES } from '@/shared/constants/routes'
 
 const route = useRoute()
+const auth = useAuthStore()
+const chat = useChatStore()
 const assistantOpen = ref(false)
 const showQuickActions = computed(
   () => !!route.name && !route.meta.guestOnly && route.name !== ROUTE_NAMES.notFound,
+)
+
+watch(
+  [() => auth.token, () => auth.user?.id],
+  (_, __, onCleanup) => {
+    if (!auth.isAuthenticated) return
+    chat.startRealtime()
+    onCleanup(chat.stopRealtime)
+  },
+  { immediate: true },
 )
 
 watch(
@@ -26,6 +40,11 @@ watch(
     :class="{
       'with-quick-actions': showQuickActions,
       'market-home-layout': route.name === ROUTE_NAMES.market,
+      'order-detail-layout': route.name === ROUTE_NAMES.orderDetail,
+      'inline-mobile-actions':
+        route.name === ROUTE_NAMES.itemCheckout ||
+        route.name === ROUTE_NAMES.demoItemCheckout ||
+        route.name === ROUTE_NAMES.orderDetail,
     }"
   >
     <slot />
@@ -52,9 +71,19 @@ watch(
       <RouterLink
         class="quick-action"
         :to="{ name: ROUTE_NAMES.messages }"
+        :aria-label="chat.unreadCount ? `消息，${chat.unreadCount} 条未读` : '消息'"
         :aria-current="route.name === ROUTE_NAMES.messages ? 'page' : undefined"
       >
-        <MessageOutlined aria-hidden="true" />
+        <Badge
+          class="message-badge"
+          :count="chat.unreadCount"
+          :overflow-count="99"
+          :offset="[1, 0]"
+          size="small"
+          aria-hidden="true"
+        >
+          <MessageOutlined />
+        </Badge>
         <span>消息</span>
       </RouterLink>
     </nav>
@@ -64,7 +93,11 @@ watch(
 </template>
 
 <style scoped>
-.market-home-layout {
+.order-detail-layout {
+  min-height: 100dvh;
+}
+.market-home-layout,
+.order-detail-layout {
   background: var(--color-surface);
 }
 .with-quick-actions {
@@ -119,6 +152,13 @@ watch(
 .quick-action :deep(.anticon) {
   font-size: 24px;
 }
+.message-badge {
+  display: inline-flex;
+  color: inherit;
+}
+.message-badge :deep(.ant-badge-multiple-words) {
+  padding-inline: 4px;
+}
 .assistant-action.ant-btn > span + span {
   margin-inline-start: 0;
 }
@@ -133,6 +173,14 @@ watch(
   .with-quick-actions {
     padding-right: 0;
     padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  }
+  .inline-mobile-actions {
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+  .inline-mobile-actions .quick-actions {
+    position: static;
+    width: fit-content;
+    margin-inline: auto;
   }
   .quick-actions {
     top: auto;

@@ -1,9 +1,10 @@
 export const ROUTE_NAMES = {
   market: 'market',
-  history: 'history',
   messages: 'messages',
   publish: 'publish',
   itemDetail: 'item-detail',
+  itemCheckout: 'item-checkout',
+  demoItemCheckout: 'demo-item-checkout',
   itemEdit: 'item-edit',
   demoItemDetail: 'demo-item-detail',
   orderDetail: 'order-detail',

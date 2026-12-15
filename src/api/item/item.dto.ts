@@ -40,6 +40,8 @@ export interface ItemListDto {
   status: ItemStatus
   /** 后端返回的商品主图完整 URL。 */
   mainImageUrl?: string | null
+  viewCount?: number | null
+  favoriteCount?: number | null
 }
 
 export interface CreateItemDto {

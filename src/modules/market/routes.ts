@@ -9,6 +9,18 @@ export const marketRoutes: RouteRecordRaw[] = [
     meta: { title: '商品详情' },
   },
   {
+    path: '/market/items/:id/checkout',
+    name: ROUTE_NAMES.itemCheckout,
+    component: () => import('@/modules/market/pages/ItemCheckoutPage.vue'),
+    meta: { title: '确认订单', requiresAuth: true },
+  },
+  {
+    path: '/market/demo/:id/checkout',
+    name: ROUTE_NAMES.demoItemCheckout,
+    component: () => import('@/modules/market/pages/ItemCheckoutPage.vue'),
+    meta: { title: '下单预览' },
+  },
+  {
     path: '/market/items/:id/edit',
     name: ROUTE_NAMES.itemEdit,
     component: () => import('@/modules/market/pages/ItemEditPage.vue'),

@@ -96,7 +96,9 @@ async function handleMenuClick({ key }: { key: string | number }): Promise<void>
                 ><UserOutlined />个人主页</RouterLink
               ></MenuItem
             >
-            <MenuItem key="logout" danger><LogoutOutlined />退出登录</MenuItem>
+            <MenuItem key="logout" danger>
+              <span class="logout-action"><LogoutOutlined />退出登录</span>
+            </MenuItem>
           </template>
           <MenuItem v-else key="login"
             ><RouterLink :to="{ name: ROUTE_NAMES.login }"
@@ -196,7 +198,8 @@ async function handleMenuClick({ key }: { key: string | number }): Promise<void>
   border-radius: 7px;
   font-size: 12px;
 }
-.market-user-menu :deep(.ant-dropdown-menu-title-content a) {
+.market-user-menu :deep(.ant-dropdown-menu-title-content a),
+.logout-action {
   display: flex;
   align-items: center;
   gap: 9px;

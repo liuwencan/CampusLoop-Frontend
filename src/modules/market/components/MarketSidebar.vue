@@ -29,7 +29,9 @@ defineEmits<{
           <RouterLink :to="{ name: ROUTE_NAMES.account, query: { panel: 'favorites' } }"
             >我的收藏</RouterLink
           >
-          <RouterLink :to="{ name: ROUTE_NAMES.history }">浏览历史</RouterLink>
+          <RouterLink :to="{ name: ROUTE_NAMES.account, query: { panel: 'history' } }"
+            >浏览记录</RouterLink
+          >
         </nav>
       </div>
     </div>
@@ -39,7 +41,7 @@ defineEmits<{
         <RouterLink
           class="brand-link"
           :to="{ name: ROUTE_NAMES.market }"
-          aria-label="CampusLoop 市场首页"
+          aria-label="循物市场首页"
           @click="$emit('navigate', 'market')"
         >
           <BrandMark compact />

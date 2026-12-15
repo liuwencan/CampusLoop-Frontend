@@ -18,6 +18,7 @@ import {
   CheckCircleOutlined,
   HomeOutlined,
   HeartOutlined,
+  HistoryOutlined,
   LockOutlined,
   LogoutOutlined,
   ReloadOutlined,
@@ -31,6 +32,7 @@ import BrandMark from '@/shared/components/base/BrandMark.vue'
 import ProfileListingCard from '@/modules/market/components/ProfileListingCard.vue'
 import MarketUserMenu from '@/modules/market/components/MarketUserMenu.vue'
 import { useProfileListings } from '@/modules/market'
+import { HistoryPanel } from '@/modules/history'
 import { normalizeError } from '@/services/http/error'
 import { userApi } from '@/api/user/user.api'
 import { ROUTE_NAMES } from '@/shared/constants/routes'
@@ -52,7 +54,7 @@ const profileUserId = computed(() => {
   return Number.isSafeInteger(id) && id > 0 ? id : undefined
 })
 const isOwnProfile = computed(() => auth.isAuthenticated && profileUserId.value === auth.user?.id)
-type AccountPanel = 'home' | 'listings' | 'orders' | 'favorites' | 'profile'
+type AccountPanel = 'home' | 'listings' | 'orders' | 'favorites' | 'history' | 'profile'
 const activePanel = computed<AccountPanel>({
   get: () => {
     if (!isOwnProfile.value) return 'home'
@@ -60,6 +62,7 @@ const activePanel = computed<AccountPanel>({
     return panel === 'listings' ||
       panel === 'orders' ||
       panel === 'favorites' ||
+      panel === 'history' ||
       panel === 'profile'
       ? panel
       : 'home'
@@ -154,6 +157,7 @@ watch(profileAvatarUrl, () => {
   avatarFailed.value = false
 })
 const panelComponents = {
+  history: HistoryPanel,
   listings: defineAsyncComponent(() => import('@/modules/market/components/MyListingsPanel.vue')),
   orders: defineAsyncComponent(() => import('@/modules/orders/components/OrdersPanel.vue')),
   favorites: defineAsyncComponent(
@@ -289,12 +293,21 @@ async function logout(): Promise<void> {
             >
               <ShoppingOutlined />我的订单
             </button>
+            <span class="side-heading">足迹</span>
             <button
               class="side-link"
               :class="{ active: activePanel === 'favorites' }"
               @click="activePanel = 'favorites'"
             >
               <HeartOutlined />我的收藏
+            </button>
+            <button
+              class="side-link"
+              :class="{ active: activePanel === 'history' }"
+              :aria-current="activePanel === 'history' ? 'page' : undefined"
+              @click="activePanel = 'history'"
+            >
+              <HistoryOutlined />浏览记录
             </button>
             <RouterLink class="side-link market-link" :to="{ name: ROUTE_NAMES.market }">
               <HomeOutlined />返回市场
