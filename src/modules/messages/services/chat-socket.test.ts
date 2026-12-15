@@ -41,6 +41,17 @@ afterEach(() => {
 })
 
 describe('聊天实时连接', () => {
+  it('透传无正式 ID 的通知预览帧', async () => {
+    const onEvent = vi.fn()
+    stop = connectChatSocket({ onEvent, onReady: vi.fn(), onState: vi.fn(), onError: vi.fn() })
+    await flushPromises()
+    const frame = {
+      type: 'NOTICE_PREVIEW',
+      data: { messageType: 'NOTICE', id: null, content: '提醒' },
+    }
+    FakeSocket.instances[0].onmessage?.({ data: JSON.stringify(frame) })
+    expect(onEvent).toHaveBeenCalledWith(frame)
+  })
   it('URL 只携带一次性票据，HTTPS 使用 WSS', () => {
     expect(chatSocketUrl('/ws/chat', 'one+time', 'https://campus.example')).toBe(
       'wss://campus.example/ws/chat?ticket=one%2Btime',

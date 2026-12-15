@@ -5,6 +5,7 @@ import { Alert, Button, Empty, Skeleton, Tag } from 'ant-design-vue'
 import { ArrowRightOutlined, EnvironmentOutlined } from '@ant-design/icons-vue'
 import { ROUTE_NAMES } from '@/shared/constants/routes'
 import { useAuthStore } from '@/modules/auth'
+import { ReportButton } from '@/modules/reports'
 import { itemImageUrl } from '@/shared/utils/item-image'
 import { orderApi } from '@/api/order/order.api'
 import type { OrderDto } from '@/api/order/order.dto'
@@ -47,7 +48,8 @@ const statusMeta: Record<
 }
 function toOrderListItem(order: OrderDto): OrderListItem {
   return {
-    id: String(order.id),
+    id: order.id,
+    canReport: auth.user?.id === order.buyerId || auth.user?.id === order.sellerId,
     role: auth.user?.id === order.sellerId ? 'seller' : 'buyer',
     status: order.orderStatus,
     orderNo: order.orderNo,
@@ -83,7 +85,7 @@ function openDetail(order: OrderListItem): void {
 async function runAction(order: OrderListItem, action: string): Promise<void> {
   if (action !== '取消订单' || order.role !== 'buyer') return openDetail(order)
   try {
-    const result = await orderApi.cancel(Number(order.id))
+    const result = await orderApi.cancel(order.id)
     orders.value = orders.value.map((entry) =>
       entry.id === order.id ? toOrderListItem(result) : entry,
     )
@@ -141,6 +143,12 @@ function resetFilters(): void {
               class="order-number"
               >订单号 #{{ order.orderNo }}</span
             ><span class="created-at">{{ order.createdAt }}</span>
+            <ReportButton
+              v-if="order.canReport"
+              target-type="ORDER"
+              :target-id="order.id"
+              :target-name="order.orderNo"
+            />
           </div>
           <Tag :color="statusMeta[order.status].color">{{ statusMeta[order.status].label }}</Tag>
         </div>

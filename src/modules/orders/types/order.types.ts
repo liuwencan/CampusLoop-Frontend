@@ -3,7 +3,8 @@ export type OrderStatus = 'PENDING_PAYMENT' | 'WAITING_HANDOVER' | 'COMPLETED' |
 export type OrderListStatus = OrderStatus
 
 export interface OrderListItem {
-  id: string
+  id: number
+  canReport: boolean
   role: 'buyer' | 'seller'
   status: OrderListStatus
   orderNo: string

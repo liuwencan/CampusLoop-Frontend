@@ -6,6 +6,8 @@ import { orderApi } from '@/api/order/order.api'
 import type { OrderDto } from '@/api/order/order.dto'
 import { paymentApi } from '@/api/payment/payment.api'
 import { useAuthStore } from '@/modules/auth'
+import { ReportButton } from '@/modules/reports'
+import OrdersPanel from '../components/OrdersPanel.vue'
 import { ApiError } from '@/services/http/error'
 import { routes } from '@/router/routes'
 import { ROUTE_NAMES } from '@/shared/constants/routes'
@@ -37,7 +39,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function render(userId = order.buyerId) {
+async function render(userId = order.buyerId, list = false) {
   vi.stubGlobal('matchMedia', () => ({
     matches: false,
     addListener: vi.fn(),
@@ -54,8 +56,10 @@ async function render(userId = order.buyerId) {
     campusVerification: null,
     realVerification: null,
   }
-  await router.push({ name: ROUTE_NAMES.orderDetail, params: { id: '42' } })
-  wrapper = mount(OrderDetailPage, {
+  await router.push(
+    list ? '/account?panel=orders' : { name: ROUTE_NAMES.orderDetail, params: { id: '42' } },
+  )
+  wrapper = mount(list ? OrdersPanel : OrderDetailPage, {
     global: {
       plugins: [pinia, router],
       stubs: {
@@ -70,6 +74,22 @@ async function render(userId = order.buyerId) {
   })
   await flushPromises()
 }
+
+it.each([true, false])('订单举报使用订单数字 ID，且仅对参与者显示（列表 %s）', async (list) => {
+  if (list)
+    vi.spyOn(orderApi, 'list').mockResolvedValueOnce([
+      order,
+      { ...order, id: 44, buyerId: 3, sellerId: 4 },
+    ])
+  else vi.spyOn(paymentApi, 'status').mockResolvedValueOnce(order)
+  await render(list ? order.buyerId : order.sellerId, list)
+  expect(wrapper.findAllComponents(ReportButton)).toHaveLength(1)
+  expect(wrapper.getComponent(ReportButton).props()).toMatchObject({
+    targetType: 'ORDER',
+    targetId: order.id,
+    targetName: order.orderNo,
+  })
+})
 
 it('订单详情顶部只显示一个首页标志，加载失败时仍能从正文返回订单列表', async () => {
   vi.spyOn(paymentApi, 'status').mockRejectedValueOnce(new Error('加载失败'))

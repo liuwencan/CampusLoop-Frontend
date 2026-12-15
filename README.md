@@ -15,6 +15,9 @@ npm run dev
 
 ## 页面和接口
 
+- 商品详情、他人主页、本人参与的订单列表和详情均可通过 `POST /api/business/reports` 提交举报。举报原因限 1 至 500 个字符，游客点击后先登录。
+- `/account?panel=reports` 在个人中心右侧显示本人提交的举报，按状态筛选，每页 20 条。展开记录可查看处理时间和管理员意见。列表和详情分别使用 `GET /api/business/reports` 和 `GET /api/business/reports/{id}`。
+
 - `/login`、`/register`：复刻静态稿的认证页面，支持校验、显示密码、请求状态、错误和限流反馈。
 - `/`：跳转到 `/market`，游客与已登录用户共用首页。
 - `/market`：市场首页，也是普通登录成功后的默认落点；通过 `GET /api/business/items` 和 `GET /api/business/categories` 加载真实商品、分类及分页元数据，支持搜索、分类、价格/成色筛选、排序、分页、商品详情和收藏，适配桌面及手机。

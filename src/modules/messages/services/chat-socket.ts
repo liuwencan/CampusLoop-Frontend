@@ -88,7 +88,12 @@ export function connectChatSocket(options: ChatSocketOptions): () => void {
               event.errorCode || 'CHAT_SOCKET_ERROR',
             ),
           )
-        } else if (event.type === 'MESSAGE' || event.type === 'READ') options.onEvent(event)
+        } else if (
+          event.type === 'MESSAGE' ||
+          event.type === 'READ' ||
+          event.type === 'NOTICE_PREVIEW'
+        )
+          options.onEvent(event)
       }
       current.onerror = () => current.close()
       current.onclose = () => {

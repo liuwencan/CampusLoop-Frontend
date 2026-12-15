@@ -29,6 +29,7 @@ import OrderRefundDialog from '../components/OrderRefundDialog.vue'
 import { toOrderDetail } from '../model/order.mapper'
 import type { OrderDto } from '@/api/order/order.dto'
 import { useAuthStore } from '@/modules/auth'
+import { ReportButton } from '@/modules/reports'
 import BrandMark from '@/shared/components/base/BrandMark.vue'
 import { MarketUserMenu } from '@/modules/market'
 import { ROUTE_NAMES } from '@/shared/constants/routes'
@@ -182,6 +183,12 @@ watch(
       <div class="page-heading">
         <h1>订单详情</h1>
         <Tag :color="statusColor">{{ statusLabels[order.orderStatus] || '状态未知' }}</Tag>
+        <ReportButton
+          v-if="isBuyer || isSeller"
+          target-type="ORDER"
+          :target-id="order.id"
+          :target-name="order.orderNo"
+        />
       </div>
       <Alert
         v-if="actionFailure && !refundOpen"
@@ -328,9 +335,13 @@ watch(
 .page-heading {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 10px;
   margin-bottom: 20px;
+}
+.page-heading .ant-tag {
+  margin-left: auto;
+  margin-right: 0;
 }
 h1 {
   font-size: 24px;

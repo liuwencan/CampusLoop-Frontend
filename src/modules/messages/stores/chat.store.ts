@@ -5,10 +5,12 @@ import type {
   ChatConversationDto,
   ChatMessageDto,
   ChatReadDto,
+  NoticePreviewDto,
   SendChatMessageDto,
 } from '@/api/chat/chat.dto'
 import { useAuthStore } from '@/modules/auth'
-import { CHAT_MAX_LENGTH } from '@/modules/messages/constants/chat'
+import { CHAT_MAX_LENGTH, NOTICE_PREVIEW_TIMEOUT } from '@/modules/messages/constants/chat'
+import { noticeKey } from '@/modules/messages/model/notice.mapper'
 import {
   chatTime,
   toChatConversation,
@@ -56,6 +58,45 @@ export const useChatStore = defineStore('chat', () => {
   // 单独记录经 HTTP 连续拉取的边界，不能被先到达的实时消息跳过离线缺口。
   const syncCursors = new Map<string, number>()
   const explicitContexts = new Set<string>()
+  // 预览独立于正式历史，不能占用游标、会话摘要或未读数。
+  const previews = ref(new Map<string, { conversationId: string; message: ChatMessage }>())
+  const previewTimers = new Map<string, ReturnType<typeof setTimeout>>()
+  const confirmedNotices = new Set<string>()
+  const detailRequests = new Map<string, Promise<ChatConversationDto>>()
+
+  function removePreview(key: string): void {
+    clearTimeout(previewTimers.get(key))
+    previewTimers.delete(key)
+    previews.value.delete(key)
+  }
+  function confirmNotice(dto: ChatMessageDto): void {
+    if (dto.messageType !== 'NOTICE') return
+    const key = noticeKey(dto)
+    confirmedNotices.add(key)
+    removePreview(key)
+  }
+  function receivePreview(dto: NoticePreviewDto): void {
+    if (
+      !auth.user ||
+      dto?.messageType !== 'NOTICE' ||
+      dto.receiverId !== auth.user.id ||
+      dto.id != null
+    )
+      return
+    const key = noticeKey(dto)
+    if (confirmedNotices.has(key) || previews.value.has(key)) return
+    previews.value.set(key, {
+      conversationId: String(dto.conversationId),
+      message: toChatMessage(dto, auth.user.id),
+    })
+    previewTimers.set(
+      key,
+      setTimeout(() => {
+        removePreview(key)
+        void synchronize()
+      }, NOTICE_PREVIEW_TIMEOUT),
+    )
+  }
 
   function valid(current: number): boolean {
     return current === epoch && auth.isAuthenticated
@@ -70,6 +111,7 @@ export const useChatStore = defineStore('chat', () => {
     clearInterval(pollTimer)
     clearTimeout(refreshTimer)
     refreshTimer = undefined
+    previewTimers.forEach((_, key) => removePreview(key))
   }
   watch(
     [() => auth.token, () => auth.user?.id],
@@ -95,6 +137,8 @@ export const useChatStore = defineStore('chat', () => {
       ownRead.clear()
       syncCursors.clear()
       explicitContexts.clear()
+      confirmedNotices.clear()
+      detailRequests.clear()
     },
     { flush: 'sync' },
   )
@@ -102,18 +146,28 @@ export const useChatStore = defineStore('chat', () => {
   function upsert(dto: ChatConversationDto): ChatConversation {
     const incoming = toChatConversation(dto, auth.user!.id)
     const existing = find(incoming.id)
+    if (dto.lastMessage && incoming.lastMessage) {
+      confirmNotice(dto.lastMessage)
+      applyBoundary(incoming.id, incoming.lastMessage)
+      if (dto.lastMessage.id <= (ownRead.get(incoming.id) || 0)) incoming.unread = 0
+    }
     if (!existing) {
       conversations.value.push(incoming)
       return conversations.value[conversations.value.length - 1]!
     }
     existing.peerName = incoming.peerName
     existing.peerAvatar = incoming.peerAvatar
-    existing.unread = incoming.unread
+    existing.isSystem = incoming.isSystem
     if ((incoming.lastMessage?.serverId || 0) >= (existing.lastMessage?.serverId || 0)) {
+      existing.unread = incoming.unread
+      if (incoming.lastMessage && existing.lastMessage?.serverId === incoming.lastMessage.serverId)
+        incoming.lastMessage.readAt ??= existing.lastMessage.readAt
       existing.lastMessage = incoming.lastMessage
       existing.updatedTime = incoming.updatedTime
       existing.updatedAt = incoming.updatedAt
     }
+    if (existing.initialized && dto.lastMessage?.messageType === 'NOTICE')
+      mergeMessages(existing.id, [dto.lastMessage])
     if (!existing.product && incoming.product) existing.product = incoming.product
     return existing
   }
@@ -130,14 +184,19 @@ export const useChatStore = defineStore('chat', () => {
     if (!conversation || !auth.user) return
     for (const dto of dtos) {
       if (String(dto.conversationId) !== id) continue
+      confirmNotice(dto)
       const message = toChatMessage(dto, auth.user.id)
       const index = conversation.messages.findIndex(
         (item) =>
           item.serverId === dto.id ||
-          (item.sender === message.sender && item.clientMessageId === dto.clientMessageId),
+          (!item.serverId &&
+            item.sender === message.sender &&
+            item.clientMessageId === dto.clientMessageId),
       )
       const previous = conversation.messages[index]
       if (!message.readAt && previous?.readAt) message.readAt = previous.readAt
+      if (conversation.lastMessage?.serverId === dto.id)
+        message.readAt ??= conversation.lastMessage.readAt
       applyBoundary(id, message)
       if (index >= 0) conversation.messages[index] = message
       else conversation.messages.push(message)
@@ -173,15 +232,18 @@ export const useChatStore = defineStore('chat', () => {
     const id = String(dto.conversationId)
     const key = `${id}:${dto.readerId}`
     const previous = boundaries.get(key)
-    if (dto.updatedCount > 0 && (!previous || previous.id < dto.upToMessageId))
+    if (!previous || previous.id < dto.upToMessageId)
       boundaries.set(key, { id: dto.upToMessageId, readAt: dto.readAt })
     const conversation = find(id)
     if (conversation) {
       for (const message of conversation.messages) applyBoundary(id, message)
       if (conversation.lastMessage) applyBoundary(id, conversation.lastMessage)
     }
-    if (dto.readerId === auth.user?.id)
+    if (dto.readerId === auth.user?.id) {
       ownRead.set(id, Math.max(ownRead.get(id) || 0, dto.upToMessageId))
+      if (conversation && (conversation.lastMessage?.serverId || 0) <= dto.upToMessageId)
+        conversation.unread = 0
+    }
   }
 
   async function refreshUnread(): Promise<void> {
@@ -202,7 +264,8 @@ export const useChatStore = defineStore('chat', () => {
     if (refreshTimer) return
     refreshTimer = setTimeout(() => {
       refreshTimer = undefined
-      if (messageCenterOpen.value && !loading.value) void refreshList()
+      if (messageCenterOpen.value && loading.value) scheduleRefresh()
+      else if (messageCenterOpen.value) void refreshList()
       else void refreshUnread()
     }, 200)
   }
@@ -386,15 +449,24 @@ export const useChatStore = defineStore('chat', () => {
   async function receiveMessage(dto: ChatMessageDto): Promise<void> {
     const current = epoch
     const id = String(dto.conversationId)
+    if (dto.messageType === 'NOTICE' && dto.receiverId !== auth.user?.id) return
+    confirmNotice(dto)
     try {
       if (!find(id)) {
-        const detail = await chatApi.conversation(dto.conversationId)
+        let request = detailRequests.get(id)
+        if (!request) {
+          request = chatApi.conversation(dto.conversationId)
+          detailRequests.set(id, request)
+        }
+        const detail = await request
         if (!valid(current)) return
-        upsert(detail)
+        if (!find(id)) upsert(detail)
       }
       mergeMessages(id, [dto])
     } catch (error) {
       if (valid(current)) listError.value = normalizeError(error).message
+    } finally {
+      if (valid(current)) detailRequests.delete(id)
     }
   }
   function onVisibility(): void {
@@ -417,12 +489,18 @@ export const useChatStore = defineStore('chat', () => {
       },
       onEvent: (event) => {
         if (!valid(current)) return
+        if (event.type === 'NOTICE_PREVIEW') {
+          if (messageCenterOpen.value) receivePreview(event.data)
+          return
+        }
         if (event.type === 'MESSAGE') {
+          if (!event.data || !Number.isSafeInteger(event.data.id) || event.data.id <= 0) return
           if (messageCenterOpen.value) void receiveMessage(event.data)
           else if (event.data.receiverId !== auth.user?.id) return
+          else confirmNotice(event.data)
         } else if (event.type === 'READ') {
-          if (messageCenterOpen.value) applyRead(event.data)
-          else if (event.data.readerId !== auth.user?.id) return
+          if (!messageCenterOpen.value && event.data.readerId !== auth.user?.id) return
+          applyRead(event.data)
         } else return
         scheduleRefresh()
       },
@@ -446,7 +524,7 @@ export const useChatStore = defineStore('chat', () => {
     const message = conversation?.messages.find(
       (item) => item.clientMessageId === clientMessageId && item.sender === 'self',
     )
-    if (!message || !auth.isAuthenticated) return
+    if (!message || conversation?.isSystem || !auth.isAuthenticated) return
     message.delivery = 'sending'
     message.failure = undefined
     try {
@@ -473,7 +551,7 @@ export const useChatStore = defineStore('chat', () => {
     content: { type: 'TEXT'; text: string } | { type: 'ITEM' } | { type: 'IMAGE'; url: string },
   ): boolean {
     const conversation = find(id)
-    if (!auth.isAuthenticated || !conversation) return false
+    if (!auth.isAuthenticated || !conversation || conversation.isSystem) return false
     const text = content.type === 'TEXT' ? content.text.trim() : ''
     if (content.type === 'TEXT' && (!text || text.length > CHAT_MAX_LENGTH)) return false
     if (content.type === 'ITEM' && !conversation.product?.available) return false
@@ -543,6 +621,7 @@ export const useChatStore = defineStore('chat', () => {
 
   return {
     conversations: sortedConversations,
+    noticePreviews: computed(() => Array.from(previews.value.values())),
     messageCenterOpen,
     unreadCount,
     loading,

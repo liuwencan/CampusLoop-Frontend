@@ -73,13 +73,59 @@ let wrapper: VueWrapper | undefined
 afterEach(() => wrapper?.unmount())
 
 describe('智能助手面板', () => {
+  it('增量回复边接收边排版，历史同步后使用持久化内容，用户输入保持原文', async () => {
+    let finish!: () => void
+    let emit!: Parameters<typeof assistantApi.send>[2]
+    vi.mocked(assistantApi.send).mockImplementationOnce((_body, _signal, onEvent) => {
+      emit = onEvent
+      return new Promise<void>((resolve) => {
+        finish = resolve
+      })
+    })
+    const question = '**发布**流程'
+    const row = { conversationId: 357, userId: 1, createTime: '2026-12-10T20:00:00' }
+    vi.mocked(assistantApi.messages).mockResolvedValueOnce({
+      items: [
+        { ...row, id: 1, role: 'USER', content: question },
+        {
+          ...row,
+          id: 2,
+          role: 'ASSISTANT',
+          content: '## 发布指南\n\n1. **拍摄实物**\n2. 填写价格\n\n> 提交审核',
+        },
+      ],
+      hasMore: false,
+      nextCursor: null,
+    })
+    wrapper = mountPanel()
+    await wrapper.get('textarea').setValue(question)
+    await wrapper.get('[aria-label="发送给智能助手"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.user .message-bubble').text()).toBe(question)
+    expect(wrapper.get('.assistant .message-bubble').text()).toBe('正在思考…')
+    emit({ event: 'delta', data: '## 发布指南\n\n1. **拍摄' })
+    await flushPromises()
+    expect(wrapper.get('.assistant h2').text()).toBe('发布指南')
+    expect(wrapper.get('.assistant li strong').text()).toBe('拍摄')
+    emit({ event: 'delta', data: '实物**\n2. 填写价格' })
+    await flushPromises()
+    expect(wrapper.get('.assistant li strong').text()).toBe('拍摄实物')
+    expect(wrapper.findAll('.assistant li')).toHaveLength(2)
+    finish()
+    await flushPromises()
+    expect(wrapper.get('.assistant blockquote').text()).toBe('提交审核')
+    expect(wrapper.findAll('.assistant-markdown')).toHaveLength(1)
+  })
+
   it('快捷问题只填入草稿，发送后可新建并通过历史列表切回', async () => {
     wrapper = mountPanel()
-    await wrapper.get('.question-card').trigger('click')
+    expect(wrapper.get('.welcome').text()).toBe('你好，有什么可以帮你？')
+    await wrapper.get('.quick-questions button').trigger('click')
     expect(wrapper.get('textarea').element.value).toBe('怎么发布我的第一件闲置？')
     expect(wrapper.find('.message-list').exists()).toBe(false)
     await wrapper.get('[aria-label="发送给智能助手"]').trigger('click')
     await flushPromises()
+    expect(wrapper.find('.welcome').exists()).toBe(false)
     expect(wrapper.get('.user .message-bubble').text()).toBe('怎么发布我的第一件闲置？')
     await wrapper.get('.new-session').trigger('click')
     expect(wrapper.find('.welcome').exists()).toBe(true)

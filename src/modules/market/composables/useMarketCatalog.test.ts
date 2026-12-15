@@ -8,6 +8,7 @@ import { favoriteApi } from '@/api/favorite/favorite.api'
 import { useAuthStore } from '@/modules/auth'
 import type { ItemListDto } from '@/api/item/item.dto'
 import { useMarketCatalog } from './useMarketCatalog'
+import { CONDITION_OPTIONS } from '@/modules/market/constants/market'
 import { DEMO_PRODUCTS } from '@/modules/market/data/demo-products'
 
 describe('市场商品浏览', () => {
@@ -123,6 +124,26 @@ describe('市场商品浏览', () => {
     await catalog.toggleFavorite(85)
     expect(product?.favoriteCount).toBe(1)
     expect(catalog.favoriteIds.value).toEqual([])
+    wrapper.unmount()
+  })
+
+  it('每种成色只显示一次，筛选使用中文值，重置后清除成色限制', async () => {
+    expect(CONDITION_OPTIONS.map(({ label }) => label)).toEqual([
+      '全部成色',
+      '全新',
+      '九九新',
+      '九五新',
+      '九成新',
+    ])
+    const { wrapper, catalog } = await mountCatalog()
+    for (const { value, label } of CONDITION_OPTIONS.slice(1)) {
+      catalog.condition.value = value
+      await flushPromises()
+      expect(vi.mocked(itemApi.list).mock.lastCall?.[0]).toMatchObject({ conditionLevel: label })
+    }
+    catalog.resetFilters()
+    await flushPromises()
+    expect(vi.mocked(itemApi.list).mock.lastCall?.[0].conditionLevel).toBeUndefined()
     wrapper.unmount()
   })
 

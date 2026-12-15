@@ -12,6 +12,15 @@ const route = useRoute()
 const auth = useAuthStore()
 const chat = useChatStore()
 const assistantOpen = ref(false)
+// 首次打开时加载助手与 Markdown 解析器，关闭后保留会话和正在生成的回复。
+const assistantMounted = ref(false)
+watch(
+  assistantOpen,
+  () => {
+    assistantMounted.value = true
+  },
+  { once: true },
+)
 const showQuickActions = computed(
   () => !!route.name && !route.meta.guestOnly && route.name !== ROUTE_NAMES.notFound,
 )
@@ -88,7 +97,11 @@ watch(
       </RouterLink>
     </nav>
 
-    <AssistantChatPanel :open="assistantOpen && showQuickActions" @close="assistantOpen = false" />
+    <AssistantChatPanel
+      v-if="assistantMounted"
+      :open="assistantOpen && showQuickActions"
+      @close="assistantOpen = false"
+    />
   </div>
 </template>
 

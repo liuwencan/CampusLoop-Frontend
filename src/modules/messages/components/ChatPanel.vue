@@ -4,7 +4,8 @@ import { Alert, Avatar, Button, Image, Spin } from 'ant-design-vue'
 import { ArrowLeftOutlined } from '@ant-design/icons-vue'
 import ChatComposer from '@/modules/messages/components/ChatComposer.vue'
 import ChatProductCard from '@/modules/messages/components/ChatProductCard.vue'
-import type { ChatConversation } from '@/modules/messages/types/chat.types'
+import ChatNoticeCard from './ChatNoticeCard.vue'
+import type { ChatConversation, NoticeAction } from '@/modules/messages/types/chat.types'
 
 const props = defineProps<{
   conversation: ChatConversation
@@ -15,6 +16,7 @@ const props = defineProps<{
   failure: string
   uploading: boolean
   connectionLabel: string
+  openingNotice?: NoticeAction | null
 }>()
 const emit = defineEmits<{
   back: []
@@ -26,6 +28,7 @@ const emit = defineEmits<{
   reload: []
   visible: [messageId: number]
   image: [file: File]
+  openNotice: [action: NoticeAction]
 }>()
 const historyElement = ref<HTMLElement | null>(null)
 let observer: IntersectionObserver | undefined
@@ -106,7 +109,7 @@ watch(
       </div>
       <span class="conversation-label">{{ connectionLabel }}</span>
     </header>
-    <div v-if="conversation.product" class="pinned-product">
+    <div v-if="!conversation.isSystem && conversation.product" class="pinned-product">
       <ChatProductCard :product="conversation.product" />
     </div>
     <div
@@ -128,12 +131,15 @@ watch(
       >
       <Spin v-if="loading && !conversation.messages.length" class="history-spinner" />
       <div v-if="!loading && !failure && !conversation.messages.length" class="new-conversation">
-        <span class="hello">👋</span><strong>好物，从一句“你好”开始</strong>
-        <p>
-          <template v-if="conversation.product"
-            >正在咨询「{{ conversation.product.title }}」<br /></template
-          >和同学聊聊成色、价格或面交时间吧
-        </p>
+        <p v-if="conversation.isSystem">暂无系统通知</p>
+        <template v-else>
+          <span class="hello">👋</span><strong>好物，从一句“你好”开始</strong>
+          <p>
+            <template v-if="conversation.product"
+              >正在咨询「{{ conversation.product.title }}」<br /></template
+            >和同学聊聊成色、价格或面交时间吧
+          </p>
+        </template>
       </div>
       <article
         v-for="item in conversation.messages"
@@ -150,20 +156,28 @@ watch(
             item.sender === 'self' ? selfName.slice(0, 1) : conversation.peerName.slice(0, 1)
           }}</Avatar
         >
-        <div class="message-content">
+        <div class="message-content" :class="{ 'notice-content': item.notice }">
           <div class="message-meta">
             <span>{{ item.sender === 'self' ? '我' : conversation.peerName }}</span><time>{{
               item.time
             }}</time>
           </div>
-          <ChatProductCard v-if="item.product" :product="item.product" compact />
+          <ChatNoticeCard
+            v-if="item.notice"
+            :notice="item.notice"
+            :text="item.text"
+            :preview="!item.serverId"
+            :loading="!!openingNotice && openingNotice === item.notice.action"
+            @open="emit('openNotice', $event)"
+          />
+          <ChatProductCard v-else-if="item.product" :product="item.product" compact />
           <Image
             v-if="item.type === 'IMAGE' && item.image"
             :src="item.image"
             alt="聊天图片"
             :width="200"
           />
-          <p v-if="item.text" class="message-bubble">{{ item.text }}</p>
+          <p v-if="!item.notice && item.text" class="message-bubble">{{ item.text }}</p>
           <span v-if="item.sender === 'self'" class="delivery-state">
             <template v-if="item.delivery === 'failed'"
               ><span>{{ item.failure || '发送失败' }}</span
@@ -179,6 +193,7 @@ watch(
       </article>
     </div>
     <ChatComposer
+      v-if="!conversation.isSystem"
       :draft="draft"
       :can-share-product="!!conversation.product?.available"
       :disabled="!conversation.initialized"
@@ -188,6 +203,7 @@ watch(
       @share-product="emit('shareProduct')"
       @image="emit('image', $event)"
     />
+    <div v-else class="read-only">系统通知暂不支持回复</div>
   </section>
 </template>
 
@@ -306,6 +322,17 @@ h2 {
   gap: 10px;
   color: var(--color-text-secondary);
   font-size: 10px;
+}
+.message-content.notice-content {
+  width: 440px;
+  max-width: calc(100% - 44px);
+}
+.read-only {
+  padding: 13px;
+  text-align: center;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  border-top: 1px solid var(--color-border-soft);
 }
 .message-meta time {
   opacity: 0.7;

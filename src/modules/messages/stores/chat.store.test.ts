@@ -6,6 +6,7 @@ import type { ChatConversationDto, ChatMessageDto, ChatReadDto } from '@/api/cha
 import { useAuthStore } from '@/modules/auth'
 import { connectChatSocket } from '@/modules/messages/services/chat-socket'
 import { useChatStore } from './chat.store'
+import { NOTICE_PREVIEW_TIMEOUT } from '../constants/chat'
 
 vi.mock('@/api/chat/chat.api', () => ({
   chatApi: {
@@ -97,6 +98,98 @@ afterEach(() => {
 })
 
 describe('真实聊天会话与并发消息', () => {
+  const notice = message(30, {
+    messageType: 'NOTICE',
+    noticeType: 'SYSTEM_ANNOUNCEMENT',
+    content: '维护提醒',
+  })
+  const preview = { ...notice, messageType: 'NOTICE' as const, id: null }
+  const system = {
+    ...dto,
+    peer: { ...dto.peer, role: 'SYSTEM' },
+    lastMessage: notice,
+    unreadCount: 1,
+  }
+  it('陌生会话预览不请求详情，正式帧合并重复通知并禁止发送', async () => {
+    vi.mocked(chatApi.conversation).mockResolvedValue(system)
+    store.startRealtime()
+    const { onEvent } = eventHandlers()
+    onEvent({ type: 'NOTICE_PREVIEW', data: preview })
+    onEvent({ type: 'NOTICE_PREVIEW', data: { ...preview, id: undefined } })
+    expect(store.noticePreviews).toHaveLength(1)
+    expect(store.noticePreviews[0].message.serverId).toBeNull()
+    expect(store.conversations).toHaveLength(0)
+    expect(chatApi.conversation).not.toHaveBeenCalled()
+    expect(chatApi.read).not.toHaveBeenCalled()
+    expect(store.unreadCount).toBe(0)
+    onEvent({ type: 'MESSAGE', data: notice })
+    onEvent({ type: 'MESSAGE', data: notice })
+    onEvent({ type: 'NOTICE_PREVIEW', data: preview })
+    await flushPromises()
+    expect(chatApi.conversation).toHaveBeenCalledExactlyOnceWith(5)
+    expect(store.noticePreviews).toHaveLength(0)
+    expect(store.conversations[0]).toMatchObject({
+      isSystem: true,
+      peerName: dto.peer.nickname,
+      unread: 1,
+    })
+    expect(store.conversations[0].messages).toHaveLength(1)
+    expect(store.send('5', { type: 'TEXT', text: '测试' })).toBe(false)
+    expect(store.send('5', { type: 'IMAGE', url: 'https://example.com/a' })).toBe(false)
+    expect(store.send('5', { type: 'ITEM' })).toBe(false)
+    expect(chatApi.send).not.toHaveBeenCalled()
+  })
+  it('预览按会话和发送者隔离，超时从正式游标补拉，跨端已读不倒退', async () => {
+    vi.mocked(chatApi.conversation).mockResolvedValue({ ...system, lastMessage: null })
+    vi.mocked(chatApi.messages).mockResolvedValueOnce({
+      items: [message(20)],
+      hasMore: false,
+      nextCursor: 20,
+    })
+    await store.loadConversation('5')
+    store.startRealtime()
+    const { onEvent } = eventHandlers()
+    onEvent({ type: 'NOTICE_PREVIEW', data: preview })
+    onEvent({ type: 'NOTICE_PREVIEW', data: { ...preview, conversationId: 6 } })
+    onEvent({ type: 'NOTICE_PREVIEW', data: { ...preview, senderId: 7 } })
+    expect(store.noticePreviews).toHaveLength(3)
+    onEvent({
+      type: 'READ',
+      data: {
+        conversationId: 5,
+        readerId: 1,
+        upToMessageId: 30,
+        updatedCount: 0,
+        readAt: '2026-12-10T18:10:00',
+      },
+    })
+    vi.mocked(chatApi.messages).mockResolvedValue({
+      items: [notice],
+      nextCursor: 30,
+      hasMore: false,
+    })
+    vi.mocked(chatApi.conversations).mockResolvedValue({
+      success: true,
+      message: null,
+      errorCode: null,
+      data: [system],
+      pageNo: 1,
+      pageSize: 20,
+      totalCount: 1,
+      totalPage: 1,
+    })
+    await vi.advanceTimersByTimeAsync(200)
+    expect(store.noticePreviews).toHaveLength(2)
+    expect(store.conversations[0].unread).toBe(0)
+    await vi.advanceTimersByTimeAsync(NOTICE_PREVIEW_TIMEOUT)
+    expect(store.noticePreviews).toHaveLength(0)
+    expect(chatApi.messages).toHaveBeenCalledWith(5, { afterId: 20, size: 100 })
+    onEvent({ type: 'MESSAGE', data: notice })
+    onEvent({ type: 'NOTICE_PREVIEW', data: preview })
+    expect(store.noticePreviews).toHaveLength(0)
+    expect(store.conversations[0].messages.map((item) => item.serverId)).toEqual([20, 30])
+    expect(store.conversations[0].lastMessage?.readAt).toBe('2026-12-10T18:10:00')
+  })
   it('离开消息中心后合并新消息提醒，跨端已读清零，只查询总数', async () => {
     store.startRealtime()
     store.messageCenterOpen = false

@@ -4,10 +4,12 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { itemApi } from '@/api/item/item.api'
 import { historyApi } from '@/api/history/history.api'
+import { reportApi } from '@/api/report/report.api'
 import { identityApi } from '@/api/identity/identity.api'
 import type { ItemDetailDto } from '@/api/item/item.dto'
 import { useAuthStore } from '@/modules/auth'
 import { authRoutes } from '@/modules/auth/routes'
+import { ReportButton } from '@/modules/reports'
 import ItemDetailPage from '@/modules/market/pages/ItemDetailPage.vue'
 import { ROUTE_NAMES } from '@/shared/constants/routes'
 import AccountPage from './AccountPage.vue'
@@ -17,6 +19,7 @@ vi.mock('@/api/item/item.api', () => ({
 }))
 vi.mock('@/api/favorite/favorite.api', () => ({ favoriteApi: { list: async () => [] } }))
 vi.mock('@/api/history/history.api', () => ({ historyApi: { list: vi.fn(), clear: vi.fn() } }))
+vi.mock('@/api/report/report.api', () => ({ reportApi: { list: vi.fn(), detail: vi.fn() } }))
 vi.mock('@/api/identity/identity.api', () => ({
   identityApi: { campusStatus: vi.fn(), realStatus: vi.fn() },
 }))
@@ -125,15 +128,24 @@ function expectPublicProfile(): void {
   expect(identityApi.realStatus).not.toHaveBeenCalled()
   expect(itemApi.mine).not.toHaveBeenCalled()
   expect(historyApi.list).not.toHaveBeenCalled()
+  expect(reportApi.list).not.toHaveBeenCalled()
 }
 
 describe('卖家主页与本人主页的可见边界', () => {
   it('点击商品详情的卖家头像进入对方主页，并可从主页商品返回详情', async () => {
     const { router, auth } = await render('/market/items/42')
+    expect(wrapper!.getComponent(ReportButton).props()).toMatchObject({
+      targetType: 'ITEM',
+      targetId: 42,
+    })
     expect(wrapper!.get('a.seller-profile-link').attributes('href')).toBe('/users/2')
     await wrapper!.get('.seller-profile-link .ant-avatar').trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.name).toBe(ROUTE_NAMES.sellerProfile)
+    expect(wrapper!.getComponent(ReportButton).props()).toMatchObject({
+      targetType: 'USER',
+      targetId: 2,
+    })
     expectPublicProfile()
     expect(itemApi.list).toHaveBeenCalledWith(
       expect.objectContaining({ sellerId: 2, status: 'ON_SALE' }),
@@ -145,7 +157,7 @@ describe('卖家主页与本人主页的可见边界', () => {
     expect(router.currentRoute.value.name).toBe(ROUTE_NAMES.itemDetail)
   })
 
-  it.each(['profile', 'orders', 'favorites', 'history', 'listings'])(
+  it.each(['profile', 'reports', 'orders', 'favorites', 'history', 'listings'])(
     '手动添加 panel=%s 仍只能查看他人的公开主页',
     async (panel) => {
       await render(`/users/2?panel=${panel}`)
@@ -154,18 +166,24 @@ describe('卖家主页与本人主页的可见边界', () => {
   )
 
   it('游客也可以查看公开主页', async () => {
-    await render('/users/2', true)
+    const { router } = await render('/users/2', true)
     expectPublicProfile()
+    await wrapper!.get('.report-button').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe(ROUTE_NAMES.login)
+    expect(router.currentRoute.value.query.redirect).toBe('/users/2')
   })
 
   it.each(['/account', '/users/1'])('本人访问 %s 保留全部个人导航', async (path) => {
     await render(path)
     expect(wrapper!.get('#profile-title').text()).toBe('买家A')
+    expect(wrapper!.find('.report-button').exists()).toBe(false)
     expect(wrapper!.get('.profile-handle').text()).toBe('@buyer-a')
     expect(wrapper!.findAll('.side-navigation > *').map((entry) => entry.text())).toEqual([
       '个人中心',
       '个人主页',
       '个人资料',
+      '我的举报',
       '我的交易',
       '我的商品',
       '我的订单',
@@ -201,13 +219,41 @@ describe('卖家主页与本人主页的可见边界', () => {
     expect(wrapper!.find('#history-content').exists()).toBe(false)
   })
 
+  it('点击我的举报仅切换右侧面板，并按需查询本人举报', async () => {
+    vi.mocked(reportApi.list).mockResolvedValue({
+      success: true,
+      message: null,
+      errorCode: null,
+      data: [],
+      pageNo: 1,
+      pageSize: 20,
+      totalCount: 0,
+      totalPage: 0,
+    })
+    const { router } = await render('/account')
+    const sidebar = wrapper!.get('.profile-sidebar').element
+    expect(reportApi.list).not.toHaveBeenCalled()
+    await wrapper!
+      .findAll('button.side-link')
+      .find((button) => button.text() === '我的举报')!
+      .trigger('click')
+    await vi.waitFor(() =>
+      expect(wrapper!.get('#profile-content #reports-content').text()).toContain('暂无举报记录'),
+    )
+    expect(router.currentRoute.value.fullPath).toBe('/account?panel=reports')
+    expect(wrapper!.get('.profile-sidebar').element).toBe(sidebar)
+    expect(wrapper!.get('.side-link.active').text()).toBe('我的举报')
+    expect(reportApi.list).toHaveBeenCalledTimes(1)
+  })
+
   it('点击自己商品的头像进入本人主页', async () => {
     vi.mocked(itemApi.detail).mockResolvedValue({ ...item, sellerId: 1, sellerNickname: '买家A' })
     const { router } = await render('/market/items/42')
+    expect(wrapper!.find('.report-button').exists()).toBe(false)
     await wrapper!.get('.seller-profile-link').trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.name).toBe(ROUTE_NAMES.account)
-    expect(wrapper!.findAll('.side-link')).toHaveLength(7)
+    expect(wrapper!.findAll('.side-link')).toHaveLength(8)
   })
 
   it('从本人主页切到其他卖家时隐藏导航，并重新按卖家 ID 查询商品', async () => {
@@ -225,6 +271,7 @@ describe('卖家主页与本人主页的可见边界', () => {
 
   it('示例商品不链接到真实卖家主页', async () => {
     await render('/market/demo/1')
+    expect(wrapper!.find('.report-button').exists()).toBe(false)
     expect(wrapper!.find('a.seller-profile-link').exists()).toBe(false)
   })
 })

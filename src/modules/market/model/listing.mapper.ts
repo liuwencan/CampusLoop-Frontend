@@ -6,6 +6,7 @@ export function toMyListing(dto: MyItemDto): MyListing {
   return {
     id: dto.id,
     title: dto.title,
+    description: dto.description,
     price: Number(dto.price),
     condition: dto.conditionLevel,
     location: dto.meetupLocation ?? '',

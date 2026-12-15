@@ -16,6 +16,7 @@
 ### 配套基础设施
 
 - **Axios**：统一 HTTP 客户端、请求/响应拦截、错误归一化和鉴权处理。
+- **vue-markdown-render + markdown-it + remend**：渲染智能助手的 Markdown 回复，流式输出时仅在展示层临时补全未闭合的标记。
 - **ESLint + Prettier**：统一代码质量和格式。
 - **Vitest + Vue Test Utils**：为工具函数、组合式函数、状态和关键业务组件提供单元测试。
 

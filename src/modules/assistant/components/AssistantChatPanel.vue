@@ -2,24 +2,21 @@
 import { computed, nextTick, ref, toRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { Alert, Button, Empty, Input, Popconfirm, Spin } from 'ant-design-vue'
+import assistantAvatar from '@/assets/brand/assistant-avatar.svg'
 import { useAuthStore } from '@/modules/auth'
 import { ROUTE_NAMES } from '@/shared/constants/routes'
 import {
   ArrowLeftOutlined,
-  ArrowRightOutlined,
   ArrowUpOutlined,
   CloseOutlined,
   DeleteOutlined,
   HistoryOutlined,
   MessageOutlined,
   PlusOutlined,
-  RobotOutlined,
-  SafetyCertificateOutlined,
-  ShoppingOutlined,
-  UserOutlined,
 } from '@ant-design/icons-vue'
-import { ASSISTANT_INPUT_LIMIT, ASSISTANT_QUESTIONS } from '@/modules/assistant/constants/assistant'
+import { ASSISTANT_INPUT_LIMIT } from '@/modules/assistant/constants/assistant'
 import { useAssistantConversations } from '@/modules/assistant/composables/useAssistantConversations'
+import AssistantMarkdown from './AssistantMarkdown.vue'
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: [] }>()
@@ -45,16 +42,15 @@ const {
 const historyOpen = ref(false)
 const historyKeyword = ref('')
 const messageList = ref<HTMLElement>()
+const streamingReply = computed(() => {
+  const conversation = activeConversation.value
+  const last = conversation.messages.at(-1)
+  return conversation.streaming && !last?.serverId ? last : undefined
+})
 const composer = ref<{ focus: () => void }>()
 const visibleConversations = computed(() =>
   sortedConversations.value.filter((item) => item.title.includes(historyKeyword.value.trim())),
 )
-const questionIcons = {
-  publish: PlusOutlined,
-  verification: UserOutlined,
-  safety: SafetyCertificateOutlined,
-  orders: ShoppingOutlined,
-}
 
 function focusComposer(): void {
   void nextTick(() => composer.value?.focus())
@@ -107,6 +103,7 @@ watch(
     activeConversation.value.id,
     activeConversation.value.messages.length,
     activeConversation.value.messages.at(-1)?.content,
+    activeConversation.value.streaming,
   ],
   async () => {
     await nextTick()
@@ -129,13 +126,8 @@ watch(
       @keydown.esc.stop="emit('close')"
     >
       <header class="panel-header">
-        <div class="agent-avatar"><RobotOutlined aria-hidden="true" /></div>
-        <div class="agent-heading">
-          <div class="agent-title">
-            <h2>循物智能助手</h2>
-            <span class="agent-badge">Agent</span>
-          </div>
-        </div>
+        <img class="agent-avatar" :src="assistantAvatar" alt="" />
+        <h2 class="agent-title">循物智能助手</h2>
         <Button type="text" class="close-button" aria-label="关闭智能助手" @click="emit('close')">
           <CloseOutlined />
         </Button>
@@ -281,28 +273,8 @@ watch(
             v-if="!activeConversation.messages.length && !activeConversation.loading"
             class="welcome"
           >
-            <div class="welcome-icon">
-              <RobotOutlined aria-hidden="true" /><span class="sparkle">✦</span>
-            </div>
-            <span class="welcome-eyebrow">HELLO, CAMPUS</span>
+            <img class="welcome-icon" :src="assistantAvatar" alt="" />
             <h3>你好，有什么可以帮你？</h3>
-            <p>从发布闲置到安心交易，<br />校园生活里的小问题，都可以问我。</p>
-            <div class="question-grid">
-              <button
-                v-for="question in ASSISTANT_QUESTIONS"
-                :key="question.icon"
-                class="question-card"
-                @click="chooseQuestion(question.question)"
-              >
-                <component
-                  :is="questionIcons[question.icon]"
-                  class="question-icon"
-                  aria-hidden="true"
-                />
-                <strong>{{ question.title }}</strong><span>{{ question.description }}</span>
-                <ArrowRightOutlined class="question-arrow" aria-hidden="true" />
-              </button>
-            </div>
           </div>
           <div
             v-else-if="activeConversation.messages.length"
@@ -318,9 +290,12 @@ watch(
               class="message"
               :class="message.role"
             >
-              <div v-if="message.role === 'assistant'" class="message-avatar">
-                <RobotOutlined aria-hidden="true" />
-              </div>
+              <img
+                v-if="message.role === 'assistant'"
+                class="message-avatar"
+                :src="assistantAvatar"
+                alt=""
+              />
               <div class="message-content">
                 <span class="message-author">{{
                   message.role === 'user'
@@ -330,9 +305,14 @@ watch(
                       : '循物助手'
                 }}</span>
                 <div class="message-bubble">
-                  {{
+                  <AssistantMarkdown
+                    v-if="message.role === 'assistant' && message.content"
+                    :content="message.content"
+                    :streaming="message === streamingReply"
+                  />
+                  <template v-else>{{
                     message.content || (activeConversation.streaming ? '正在思考…' : '暂未收到回复')
-                  }}
+                  }}</template>
                 </div>
                 <div
                   v-if="
@@ -488,43 +468,18 @@ watch(
 }
 .agent-avatar,
 .message-avatar {
-  display: grid;
-  place-items: center;
   flex-shrink: 0;
-  color: var(--color-primary);
-  background: var(--color-primary-surface);
 }
 .agent-avatar {
   width: 44px;
   height: 44px;
   border-radius: 14px;
-  font-size: 25px;
-}
-.agent-heading {
-  flex: 1;
-  min-width: 0;
 }
 .agent-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.agent-title h2 {
+  flex: 1;
+  min-width: 0;
   font-size: 17px;
   font-weight: 650;
-}
-.agent-badge {
-  padding: 0 6px;
-  border: 1px solid var(--color-primary-border);
-  border-radius: 5px;
-  color: var(--color-primary);
-  font-size: 10px;
-  line-height: 18px;
-}
-.agent-heading p {
-  margin-top: 2px;
-  color: var(--color-text-secondary);
-  font-size: 11px;
 }
 .close-button.ant-btn {
   width: 30px;
@@ -587,93 +542,25 @@ watch(
   scrollbar-width: thin;
 }
 .welcome {
-  padding: 30px 20px 22px;
-}
-.welcome-icon {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 60px;
-  height: 60px;
-  margin-bottom: 18px;
-  border-radius: 20px;
-  background: var(--color-primary-surface);
-  color: var(--color-primary);
-  font-size: 34px;
-  transform: rotate(-5deg);
-}
-.sparkle {
-  position: absolute;
-  top: -9px;
-  right: -7px;
-  font-size: 24px;
-}
-.welcome-eyebrow {
-  color: var(--color-primary);
-  font-family: var(--font-heading);
-  font-size: 10px;
-  font-weight: 650;
-  letter-spacing: 1.7px;
-}
-.welcome h3 {
-  margin: 7px 0 10px;
-  color: var(--color-text);
-  font-size: 23px;
-  font-weight: 650;
-  letter-spacing: -0.5px;
-}
-.welcome p {
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  line-height: 1.9;
-}
-.question-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 24px;
-}
-.question-card {
-  position: relative;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  min-width: 0;
-  padding: 13px 12px;
-  border: 1px solid var(--color-border-soft);
-  border-radius: 13px;
-  background: var(--color-background);
-  text-align: left;
-  cursor: pointer;
-  transition:
-    background-color 0.18s,
-    border-color 0.18s;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 100%;
+  padding: 12px 16px;
+  text-align: center;
 }
-.question-icon {
-  margin-bottom: 4px;
-  color: var(--color-primary);
-  font-size: 19px;
+.welcome-icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
 }
-.question-card strong {
+.welcome h3 {
+  margin: 0;
   color: var(--color-text);
-  font-size: 12px;
+  font-size: 18px;
   font-weight: 600;
-}
-.question-card > span:not(.anticon) {
-  color: var(--color-text-secondary);
-  font-size: 10px;
-}
-.question-arrow {
-  position: absolute;
-  top: 15px;
-  right: 12px;
-  color: var(--color-text-secondary);
-  font-size: 12px;
-}
-.question-card:hover {
-  border-color: var(--color-primary-border);
-  background: var(--color-primary-surface);
 }
 .composer-footer {
   flex-shrink: 0;
@@ -756,7 +643,6 @@ watch(
   width: 28px;
   height: 28px;
   border-radius: 9px;
-  font-size: 17px;
 }
 .message-content {
   max-width: 88%;
@@ -911,27 +797,6 @@ watch(
   opacity: 0;
   transform: translate(12px, -50%);
 }
-@media (max-height: 800px) {
-  .welcome-icon {
-    display: none;
-  }
-  .welcome {
-    padding-block: 18px;
-  }
-  .welcome h3 {
-    font-size: 21px;
-  }
-  .question-grid {
-    margin-top: 16px;
-  }
-  .question-card {
-    gap: 4px;
-    padding: 10px 12px;
-  }
-  .question-icon {
-    margin-bottom: 0;
-  }
-}
 @media (max-width: 767px) {
   .assistant-panel {
     top: auto;
@@ -948,12 +813,6 @@ watch(
   }
   .panel-header {
     padding-top: 15px;
-  }
-  .welcome {
-    padding-top: 20px;
-  }
-  .welcome h3 {
-    font-size: 21px;
   }
 }
 </style>

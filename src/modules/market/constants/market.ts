@@ -3,6 +3,7 @@ import type {
   ProductCondition,
   ProductSort,
 } from '@/modules/market/types/market.types'
+import { PUBLISH_CONDITIONS } from './publish'
 
 export const MARKET_CATEGORIES: { value: ProductCategory | 'all'; label: string }[] = [
   { value: 'all', label: '全部分类' },
@@ -29,8 +30,7 @@ export const CONDITION_TAG_COLORS: Record<string, string> = {
 }
 export const CONDITION_OPTIONS: { value: ProductCondition | 'all'; label: string }[] = [
   { value: 'all', label: '全部成色' },
-  ...Object.entries(CONDITION_LABELS).map(([value, label]) => ({ value, label })),
-  ...(['全新', '九九新', '九五新', '九成新'] as const).map((value) => ({ value, label: value })),
+  ...PUBLISH_CONDITIONS.map(({ value }) => ({ value, label: value })),
 ]
 export const SORT_OPTIONS: { value: ProductSort; label: string }[] = [
   { value: 'newest', label: '最新发布' },

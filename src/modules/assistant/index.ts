@@ -1,1 +1,5 @@
-export { default as AssistantChatPanel } from './components/AssistantChatPanel.vue'
+import { defineAsyncComponent } from 'vue'
+
+export const AssistantChatPanel = defineAsyncComponent(
+  () => import('./components/AssistantChatPanel.vue'),
+)

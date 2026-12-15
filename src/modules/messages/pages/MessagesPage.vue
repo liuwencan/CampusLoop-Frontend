@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Alert, Button, Empty, Spin } from 'ant-design-vue'
+import { Alert, Button, Empty, Spin, Modal, Descriptions, DescriptionsItem } from 'ant-design-vue'
 import { ArrowLeftOutlined } from '@ant-design/icons-vue'
-import { useAuthStore } from '@/modules/auth'
-import { MarketUserMenu } from '@/modules/market'
+import { IdentityVerificationDialog, useAuthStore, type VerificationStatus } from '@/modules/auth'
+import { MarketUserMenu, MyListingCard } from '@/modules/market'
+import { useNoticeActions } from '../composables/useNoticeActions'
 import BrandMark from '@/shared/components/base/BrandMark.vue'
 import { ROUTE_NAMES } from '@/shared/constants/routes'
 import { itemImageUrl } from '@/shared/utils/item-image'
@@ -19,18 +20,36 @@ const auth = useAuthStore()
 const selfAvatar = computed(() => itemImageUrl(auth.user?.avatarUrl || ''))
 const chat = useChatStore()
 const imageUpload = useChatImageUpload()
-const connectionLabel = computed(() =>
-  chat.connection === 'connected'
-    ? '商品咨询'
-    : chat.connection === 'connecting'
-      ? '正在连接…'
-      : '连接恢复中，可继续发送消息',
-)
-const drafts = reactive<Record<string, string>>({})
+const { verification, listing, report, opening, openNotice } = useNoticeActions()
 const routeId = computed(() =>
   typeof route.params.conversationId === 'string' ? route.params.conversationId : '',
 )
-const selected = computed(() => chat.conversations.find((item) => item.id === routeId.value))
+const selected = computed(() => {
+  const conversation = chat.conversations.find((item) => item.id === routeId.value)
+  if (!conversation?.isSystem) return conversation
+  const previews = chat.noticePreviews.filter((entry) => entry.conversationId === conversation.id)
+  if (!previews.length) return conversation
+  return {
+    ...conversation,
+    messages: [...conversation.messages, ...previews.map((entry) => entry.message)],
+  }
+})
+const otherPreview = computed(
+  () =>
+    chat.noticePreviews
+      .filter((entry) => !selected.value?.isSystem || entry.conversationId !== selected.value.id)
+      .at(-1)?.message,
+)
+const connectionLabel = computed(() =>
+  selected.value?.isSystem
+    ? '系统通知'
+    : chat.connection === 'connected'
+      ? '商品咨询'
+      : chat.connection === 'connecting'
+        ? '正在连接…'
+        : '连接恢复中，可继续发送消息',
+)
+const drafts = reactive<Record<string, string>>({})
 const draft = computed({
   get: () => (selected.value ? (drafts[selected.value.id] ?? '') : ''),
   set: (value: string) => {
@@ -50,6 +69,9 @@ watch(
     for (const key of Object.keys(drafts)) delete drafts[key]
   },
 )
+function updateVerification(kind: 'campus' | 'real', status: VerificationStatus): void {
+  if (auth.user) auth.user[kind === 'campus' ? 'campusVerification' : 'realVerification'] = status
+}
 function selectConversation(id: string): void {
   void router.push({ name: ROUTE_NAMES.messages, params: { conversationId: id } })
 }
@@ -100,6 +122,14 @@ onBeforeUnmount(() => {
       </div>
     </header>
     <main class="messages-main">
+      <Alert
+        v-if="otherPreview"
+        class="notice-preview"
+        show-icon
+        type="info"
+        :message="otherPreview.notice?.title"
+        :description="otherPreview.text"
+      />
       <div
         id="message-workspace"
         class="message-workspace"
@@ -128,6 +158,8 @@ onBeforeUnmount(() => {
           :failure="chat.messageErrors[routeId] || ''"
           :uploading="imageUpload.uploading.value"
           :connection-label="connectionLabel"
+          :opening-notice="opening"
+          @open-notice="openNotice"
           @back="backToList"
           @send="send"
           @share-product="shareProduct"
@@ -167,10 +199,57 @@ onBeforeUnmount(() => {
         @close="imageUpload.failure.value = ''"
       />
     </main>
+    <IdentityVerificationDialog
+      v-if="verification"
+      :kind="verification"
+      @close="verification = null"
+      @status="updateVerification"
+    />
+    <Modal
+      v-if="listing"
+      open
+      title="我的商品"
+      :footer="null"
+      :width="680"
+      @cancel="listing = null"
+    >
+      <MyListingCard :item="listing" :demo="false" :busy="false" read-only />
+      <p v-if="listing.description" class="listing-description">{{ listing.description }}</p>
+    </Modal>
+    <Modal v-if="report" open title="举报详情" :footer="null" @cancel="report = null">
+      <Descriptions :column="1" size="small">
+        <DescriptionsItem label="举报编号">#{{ report.id }}</DescriptionsItem>
+        <DescriptionsItem label="举报对象">{{ report.target }}</DescriptionsItem>
+        <DescriptionsItem label="举报原因">{{ report.reason }}</DescriptionsItem>
+        <DescriptionsItem label="提交时间">{{ report.submitted }}</DescriptionsItem>
+        <DescriptionsItem label="处理状态">{{ report.state.label }}</DescriptionsItem>
+        <DescriptionsItem v-if="report.handled" label="处理时间">{{
+          report.handled
+        }}</DescriptionsItem>
+        <DescriptionsItem label="处理意见">{{ report.result }}</DescriptionsItem>
+      </Descriptions>
+    </Modal>
   </div>
 </template>
 
 <style scoped>
+.notice-preview {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  width: min(440px, 92vw);
+  max-height: 25vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  box-shadow: 0 6px 20px var(--color-card-shadow);
+}
+.listing-description {
+  margin-top: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .messages-page {
   --header-height: 68px;
   --main-padding: 12px;

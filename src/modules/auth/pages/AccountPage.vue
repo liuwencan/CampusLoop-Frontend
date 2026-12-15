@@ -16,6 +16,7 @@ import {
 } from 'ant-design-vue'
 import {
   CheckCircleOutlined,
+  FlagOutlined,
   HomeOutlined,
   HeartOutlined,
   HistoryOutlined,
@@ -33,6 +34,7 @@ import ProfileListingCard from '@/modules/market/components/ProfileListingCard.v
 import MarketUserMenu from '@/modules/market/components/MarketUserMenu.vue'
 import { useProfileListings } from '@/modules/market'
 import { HistoryPanel } from '@/modules/history'
+import { ReportButton, ReportsPanel } from '@/modules/reports'
 import { normalizeError } from '@/services/http/error'
 import { userApi } from '@/api/user/user.api'
 import { ROUTE_NAMES } from '@/shared/constants/routes'
@@ -54,13 +56,14 @@ const profileUserId = computed(() => {
   return Number.isSafeInteger(id) && id > 0 ? id : undefined
 })
 const isOwnProfile = computed(() => auth.isAuthenticated && profileUserId.value === auth.user?.id)
-type AccountPanel = 'home' | 'listings' | 'orders' | 'favorites' | 'history' | 'profile'
+type AccountPanel = 'home' | 'listings' | 'orders' | 'favorites' | 'history' | 'profile' | 'reports'
 const activePanel = computed<AccountPanel>({
   get: () => {
     if (!isOwnProfile.value) return 'home'
     const panel = route.query.panel
     return panel === 'listings' ||
       panel === 'orders' ||
+      panel === 'reports' ||
       panel === 'favorites' ||
       panel === 'history' ||
       panel === 'profile'
@@ -157,6 +160,7 @@ watch(profileAvatarUrl, () => {
   avatarFailed.value = false
 })
 const panelComponents = {
+  reports: ReportsPanel,
   history: HistoryPanel,
   listings: defineAsyncComponent(() => import('@/modules/market/components/MyListingsPanel.vue')),
   orders: defineAsyncComponent(() => import('@/modules/orders/components/OrdersPanel.vue')),
@@ -278,6 +282,14 @@ async function logout(): Promise<void> {
             >
               <UserOutlined />个人资料
             </button>
+            <button
+              class="side-link"
+              :class="{ active: activePanel === 'reports' }"
+              :aria-current="activePanel === 'reports' ? 'page' : undefined"
+              @click="activePanel = 'reports'"
+            >
+              <FlagOutlined />我的举报
+            </button>
             <span class="side-heading">我的交易</span>
             <button
               class="side-link"
@@ -332,6 +344,12 @@ async function logout(): Promise<void> {
                 <div class="hero-copy">
                   <div class="profile-name-row">
                     <h1 id="profile-title">{{ displayName }}</h1>
+                    <ReportButton
+                      v-if="!isOwnProfile && profileUserId"
+                      target-type="USER"
+                      :target-id="profileUserId"
+                      :target-name="displayName + ' #' + profileUserId"
+                    />
                     <Tag v-if="verificationComplete" color="success"
                       ><CheckCircleOutlined />已认证</Tag
                     >

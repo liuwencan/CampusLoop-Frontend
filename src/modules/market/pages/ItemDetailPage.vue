@@ -13,20 +13,19 @@ import {
 } from 'ant-design-vue'
 import {
   AppstoreOutlined,
-  ArrowLeftOutlined,
   ClockCircleOutlined,
   EnvironmentOutlined,
   EyeOutlined,
   HeartFilled,
   HeartOutlined,
   MessageOutlined,
-  PlusCircleOutlined,
   StarOutlined,
   SwapOutlined,
   TagOutlined,
 } from '@ant-design/icons-vue'
 import { useAuthStore } from '@/modules/auth'
 import { useChatStore } from '@/modules/messages'
+import { ReportButton } from '@/modules/reports'
 import { ROUTE_NAMES } from '@/shared/constants/routes'
 import BrandMark from '@/shared/components/base/BrandMark.vue'
 import ItemImageGallery from '@/modules/market/components/ItemImageGallery.vue'
@@ -105,24 +104,13 @@ function favorite(): void {
             :to="{ name: ROUTE_NAMES.market }"
             aria-label="循物市场首页"
           >
-            <BrandMark compact hide-tagline />
+            <BrandMark compact />
           </RouterLink>
-          <div class="toolbar-actions">
-            <RouterLink :to="{ name: ROUTE_NAMES.publish }"
-              ><Button type="primary"
-                ><PlusCircleOutlined /><span>发布闲置</span></Button
-              ></RouterLink
-            ><MarketUserMenu />
-          </div>
+          <MarketUserMenu />
         </div>
       </header>
       <main id="detail-content" class="detail-content" tabindex="-1">
         <nav class="detail-navigation" aria-label="商品详情导航">
-          <RouterLink :to="{ name: ROUTE_NAMES.market }"
-            ><Button type="text" class="back-button"
-              ><ArrowLeftOutlined />返回市场</Button
-            ></RouterLink
-          >
           <Breadcrumb class="detail-breadcrumb"
             ><BreadcrumbItem
               ><RouterLink :to="{ name: ROUTE_NAMES.market }">市场首页</RouterLink></BreadcrumbItem
@@ -161,7 +149,15 @@ function favorite(): void {
             <ItemImageGallery :images="item.images" :title="item.title" />
             <section class="detail-card" aria-labelledby="item-title">
               <div>
-                <h1 id="item-title">{{ item.title }}</h1>
+                <div class="item-heading">
+                  <h1 id="item-title">{{ item.title }}</h1>
+                  <ReportButton
+                    v-if="!item.demo && !isOwnItem"
+                    target-type="ITEM"
+                    :target-id="item.id"
+                    :target-name="item.title"
+                  />
+                </div>
                 <div class="price-row">
                   <strong>¥{{ item.price.toFixed(2) }}</strong>
                   <div v-if="!item.demo" class="item-stats" aria-label="商品浏览与收藏统计">
@@ -290,36 +286,27 @@ function favorite(): void {
   border-bottom: 1px solid var(--color-border-soft);
   background: var(--color-surface);
 }
+.toolbar-inner,
+.detail-content {
+  width: min(1600px, calc(100% - 48px));
+  margin: 0 auto;
+}
 .toolbar-inner {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 24px;
-  max-width: 1600px;
-  min-height: 72px;
-  margin: 0 auto;
-  padding: 12px 24px;
+  min-height: 68px;
 }
 .brand-link {
+  justify-self: start;
   color: var(--color-text);
   text-decoration: none;
 }
 .detail-navigation {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
   margin-bottom: 20px;
 }
-.back-button {
-  background: var(--color-surface-low);
-  font-size: 13px;
-}
-.detail-navigation > a {
-  flex-shrink: 0;
-}
 .detail-breadcrumb {
-  min-width: 0;
   font-size: 12px;
 }
 .detail-breadcrumb :deep(ol) {
@@ -331,26 +318,8 @@ function favorite(): void {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.toolbar-actions {
-  display: flex;
-  gap: 12px;
-  flex-shrink: 0;
-}
-.toolbar-actions .ant-btn {
-  height: 36px;
-  font-size: 13px;
-  box-shadow: none;
-}
-.toolbar-actions a:last-child .ant-btn {
-  max-width: 170px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .detail-content {
-  width: 100%;
-  max-width: 1600px;
-  margin: 0 auto;
-  padding: 24px;
+  padding: 24px 0;
 }
 .demo-notice {
   margin-bottom: 20px;
@@ -383,8 +352,14 @@ function favorite(): void {
   background: var(--color-surface-low);
   color: var(--color-text-secondary);
 }
-h1 {
+.item-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
   margin-bottom: 8px;
+}
+h1 {
   font-size: 20px;
   font-weight: 600;
   line-height: 1.5;
@@ -537,9 +512,6 @@ a.seller-profile-link:focus-visible {
   top: 8px;
 }
 @media (max-width: 1150px) {
-  .detail-breadcrumb {
-    display: none;
-  }
   .detail-grid {
     gap: 20px;
     grid-template-columns: minmax(0, 1.2fr) minmax(290px, 1fr);
@@ -563,23 +535,15 @@ a.seller-profile-link:focus-visible {
   }
 }
 @media (max-width: 767px) {
+  .toolbar-inner,
+  .detail-content {
+    width: calc(100% - 32px);
+  }
   .toolbar-inner {
-    grid-template-columns: minmax(0, 1fr) auto;
-    padding: 12px 16px;
     gap: 12px;
   }
-  .toolbar-actions {
-    gap: 8px;
-  }
-  .toolbar-actions .ant-btn {
-    padding-inline: 10px;
-    font-size: 12px;
-  }
-  .toolbar-actions a:last-child .ant-btn {
-    max-width: 130px;
-  }
   .detail-content {
-    padding: 20px 16px;
+    padding: 20px 0;
   }
   .detail-grid {
     grid-template-columns: minmax(0, 1fr);

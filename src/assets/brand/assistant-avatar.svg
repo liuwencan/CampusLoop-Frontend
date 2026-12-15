@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img">
+  <title>循物智能助手</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#f0f7ff" />
+      <stop offset="1" stop-color="#c9e1ff" />
+    </linearGradient>
+    <linearGradient id="fur" x1=".25" y1="0" x2=".7" y2="1">
+      <stop stop-color="#348aff" />
+      <stop offset=".56" stop-color="#0960e9" />
+      <stop offset="1" stop-color="#004ac6" />
+    </linearGradient>
+    <linearGradient id="gold" x2=".35" y2="1">
+      <stop stop-color="#ffdf65" />
+      <stop offset="1" stop-color="#ffb528" />
+    </linearGradient>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h256v256H0z" />
+  <path fill="url(#fur)" d="M49 256q10-66 79-66t79 66" />
+  <path fill="#fff" d="M88 256q10-33 40-33t40 33" />
+  <path fill="url(#gold)" d="M165 219q30-25 53-13-5 20-33 21 18 5 21 23-29 1-41-31Z" />
+  <path fill="#ffb528" d="M75 199q53 23 105-3 8 9 2 20-19 18-55 18-34 0-55-17-6-9 3-18Z" />
+  <g transform="rotate(-5 128 132)">
+    <path fill="none" stroke="#0a2353" stroke-width="16" d="M30 135a98 87 0 0 1 196 0" />
+    <g fill="url(#fur)">
+      <path d="M42 104C29 75 36 43 52 23Q56 18 63 21C89 31 99 51 101 76Z" />
+      <path d="M214 104C227 75 220 43 204 23Q200 18 193 21C167 31 157 51 155 76Z" />
+    </g>
+    <path fill="#9edbff" d="M55 89Q46 64 60 39 82 52 85 74ZM201 89Q210 64 196 39 174 52 171 74Z" />
+    <rect x="11" y="112" width="234" height="58" rx="23" fill="#0a2353" />
+    <path fill="url(#gold)" d="M24 123q-9 5-9 18t9 18zm208 0q9 5 9 18t-9 18z" />
+    <path fill="url(#fur)" d="M31 148C34 91 62 58 111 55Q103 47 89 45Q114 33 132 48Q139 37 158 36L149 56C200 64 225 103 225 151C225 193 183 216 128 216S29 194 31 148Z" />
+    <path fill="#c1ddff" d="M38 154Q50 153 59 145C64 91 96 76 128 102C160 76 192 91 197 145Q206 153 218 154L207 167L218 166C210 195 169 211 128 211S46 195 38 166L49 167Z" />
+    <path fill="#fff" d="M38 154Q50 151 58 141C64 86 98 72 128 99C158 72 192 86 198 141Q206 151 218 154L204 164L215 165C202 192 168 205 128 205S54 192 41 165L52 164Z" />
+    <g fill="#0a2353">
+      <ellipse cx="88" cy="133" rx="12" ry="16" />
+      <ellipse cx="168" cy="133" rx="12" ry="16" />
+      <path d="M117 149C117 141 139 141 139 149C139 154 132 159 128 159S117 154 117 149Z" />
+      <path d="M109 164Q128 174 147 164C145 191 111 191 109 164Z" />
+    </g>
+    <path fill="#ff8188" d="M115 178Q128 169 141 178Q128 191 115 178Z" />
+    <g fill="#fff">
+      <circle cx="84.5" cy="127" r="4.5" />
+      <circle cx="164.5" cy="127" r="4.5" />
+      <path d="M122 167h12v5q0 2-2 2h-8q-2 0-2-2Z" />
+    </g>
+    <g fill="#ffaaa1">
+      <ellipse cx="72" cy="158" rx="12" ry="6.5" />
+      <ellipse cx="184" cy="158" rx="12" ry="6.5" />
+    </g>
+    <path stroke="#0a2353" stroke-width="7" fill="none" d="M230 148Q231 190 179 190" />
+    <rect x="158" y="180" width="32" height="19" rx="9.5" fill="#0a2353" />
+    <circle cx="168" cy="189.5" r="4" fill="#ffcb38" />
+  </g>
+  <path fill="url(#gold)" d="M229 39Q232 54 246 57Q232 60 229 75Q226 60 212 57Q226 54 229 39Z" />
+</svg>

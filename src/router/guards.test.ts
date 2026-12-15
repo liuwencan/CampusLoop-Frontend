@@ -56,7 +56,7 @@ describe('市场入口与认证守卫', () => {
     },
   )
 
-  it.each(['orders', 'favorites', 'history', 'listings'])(
+  it.each(['orders', 'favorites', 'history', 'listings', 'reports'])(
     '个人主页的 %s 面板要求登录并保留返回地址',
     async (panel) => {
       const router = createTestRouter()

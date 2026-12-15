@@ -1,0 +1,556 @@
+[
+  {
+    "type": "MESSAGE",
+    "requestId": null,
+    "data": {
+      "id": 12,
+      "conversationId": 15,
+      "senderId": 10,
+      "receiverId": 2,
+      "clientMessageId": "ITEM_REVIEW_32",
+      "messageType": "NOTICE",
+      "content": "您发布的《二手教材》已通过审核并上架。",
+      "itemId": null,
+      "readAt": null,
+      "createdAt": "2026-12-15T14:41:48.975986",
+      "item": null,
+      "noticeType": "ITEM_REVIEW_APPROVED",
+      "extra": {
+        "title": "商品审核通过",
+        "level": "SUCCESS",
+        "bizType": "ITEM",
+        "bizId": 10,
+        "item": {
+          "id": 10,
+          "title": "二手教材",
+          "price": 120,
+          "coverUrl": "https://example.com/book.png"
+        },
+        "reviewId": 32,
+        "action": {
+          "type": "VIEW_MY_ITEM",
+          "text": "查看商品",
+          "targetId": 10
+        }
+      }
+    },
+    "errorCode": null,
+    "message": null
+  },
+  {
+    "type": "MESSAGE",
+    "requestId": null,
+    "data": {
+      "id": 11,
+      "conversationId": 15,
+      "senderId": 10,
+      "receiverId": 2,
+      "clientMessageId": "ITEM_REVIEW_31",
+      "messageType": "NOTICE",
+      "content": "您发布的《二手教材》未通过审核，请修改后重新提交。",
+      "itemId": null,
+      "readAt": null,
+      "createdAt": "2026-12-15T14:41:48.970458",
+      "item": null,
+      "noticeType": "ITEM_REVIEW_REJECTED",
+      "extra": {
+        "title": "商品审核未通过",
+        "level": "ERROR",
+        "bizType": "ITEM",
+        "bizId": 10,
+        "item": {
+          "id": 10,
+          "title": "二手教材",
+          "price": 120,
+          "coverUrl": "https://example.com/book.png"
+        },
+        "reviewId": 31,
+        "reason": "请补充封面图片",
+        "action": {
+          "type": "EDIT_ITEM",
+          "text": "前往修改",
+          "targetId": 10
+        }
+      }
+    },
+    "errorCode": null,
+    "message": null
+  },
+  {
+    "type": "MESSAGE",
+    "requestId": null,
+    "data": {
+      "id": 13,
+      "conversationId": 15,
+      "senderId": 10,
+      "receiverId": 2,
+      "clientMessageId": "OFF_10_8",
+      "messageType": "NOTICE",
+      "content": "您发布的《二手教材》已被平台下架。",
+      "itemId": null,
+      "readAt": null,
+      "createdAt": "2026-12-15T14:41:48.98065",
+      "item": null,
+      "noticeType": "ITEM_FORCE_OFF_SHELF",
+      "extra": {
+        "title": "商品下架通知",
+        "level": "WARNING",
+        "bizType": "ITEM",
+        "bizId": 10,
+        "item": {
+          "id": 10,
+          "title": "二手教材",
+          "price": 120,
+          "coverUrl": "https://example.com/book.png"
+        },
+        "reason": "商品描述需要修改",
+        "action": {
+          "type": "VIEW_MY_ITEM",
+          "text": "查看详情",
+          "targetId": 10
+        }
+      }
+    },
+    "errorCode": null,
+    "message": null
+  },
+  {
+    "type": "MESSAGE",
+    "requestId": null,
+    "data": {
+      "id": 17,
+      "conversationId": 18,
+      "senderId": 10,
+      "receiverId": 1,
+      "clientMessageId": "CAMPUS_AUTH_APPROVED_7_2",
+      "messageType": "NOTICE",
+      "content": "您的校园认证通过。",
+      "itemId": null,
+      "readAt": null,
+      "createdAt": "2026-12-15T14:41:48.996987",
+      "item": null,
+      "noticeType": "CAMPUS_AUTH_APPROVED",
+      "extra": {
+        "title": "校园认证通过",
+        "level": "SUCCESS",
+        "bizType": "CAMPUS_AUTH",
+        "bizId": 7,
+        "action": {
+          "type": "VIEW_CAMPUS_AUTH",
+          "text": "查看认证",
+          "targetId": 7
+        }
+      }
+    },
+    "errorCode": null,
+    "message": null
+  },
+  {
+    "type": "MESSAGE",
+    "requestId": null,
+    "data": {
+      "id": 16,
+      "conversationId": 18,
+      "senderId": 10,
+      "receiverId": 1,
+      "clientMessageId": "CAMPUS_AUTH_REJECTED_7_1",
+      "messageType": "NOTICE",
+      "content": "您的校园认证未通过，请核对后重新提交。",
+      "itemId": null,
+      "readAt": null,
+      "createdAt": "2026-12-15T14:41:48.992882",
+      "item": null,
+      "noticeType": "CAMPUS_AUTH_REJECTED",
+      "extra": {
+        "title": "校园认证未通过",
+        "level": "ERROR",
+        "bizType": "CAMPUS_AUTH",
+        "bizId": 7,
+        "reason": "请补充认证材料",
+        "action": {
+          "type": "VIEW_CAMPUS_AUTH",
+          "text": "重新认证",
+          "targetId": 7
+        }
+      }
+    },
+    "errorCode": null,
+    "message": null
+  },
+  {
+    "type": "MESSAGE",
+    "requestId": null,
+    "data": {
+      "id": 19,
+      "conversationId": 18,
+      "senderId": 10,
+      "receiverId": 1,
+      "clientMessageId": "REAL_AUTH_APPROVED_7_2",
+      "messageType": "NOTICE",
+      "content": "您的实名认证通过。",
+      "itemId": null,
+      "readAt": null,
+      "createdAt": "2026-12-15T14:41:49.005119",
+      "item": null,
+      "noticeType": "REAL_AUTH_APPROVED",
+      "extra": {
+        "title": "实名认证通过",
+        "level": "SUCCESS",
+        "bizType": "REAL_AUTH",
+        "bizId": 7,
+        "action": {
+          "type": "VIEW_REAL_AUTH",
+          "text": "查看认证",
+          "targetId": 7
+        }
+      }
+    },
+    "errorCode": null,
+    "message": null
+  },
+  {
+    "type": "MESSAGE",
+    "requestId": null,
+    "data": {
+      "id": 18,
+      "conversationId": 18,
+      "senderId": 10,
+      "receiverId": 1,
+      "clientMessageId": "REAL_AUTH_REJECTED_7_1",
+      "messageType": "NOTICE",
+      "content": "您的实名认证未通过，请核对后重新提交。",
+      "itemId": null,
+      "readAt": null,
+      "createdAt": "2026-12-15T14:41:49.001282",
+      "item": null,
+      "noticeType": "REAL_AUTH_REJECTED",
+      "extra": {
+        "title": "实名认证未通过",
+        "level": "ERROR",
+        "bizType": "REAL_AUTH",
+        "bizId": 7,
+        "reason": "请补充认证材料",
+        "action": {
+          "type": "VIEW_REAL_AUTH",
+          "text": "重新认证",
+          "targetId": 7
+        }
+      }
+    },
+    "errorCode": null,
+    "message": null
+  },
+  {
+    "type": "MESSAGE",
+    "requestId": null,
+    "data": {
+      "id": 20,
+      "conversationId": 15,
+      "senderId": 10,
+      "receiverId": 2,
+      "clientMessageId": "ORDER_CREATED_40",
+      "messageType": "NOTICE",
+      "content": "《电脑》已被下单，等待买家付款。",
+      "itemId": null,
+      "readAt": null,
+      "createdAt": "2026-12-15T14:41:49.01012",
+      "item": null,
+      "noticeType": "ORDER_CREATED",
+      "extra": {
+        "title": "收到新订单",
+        "level": "INFO",
+        "bizType": "ORDER",
+        "bizId": 40,
+        "orderNo": "CO40",
+        "amount": 10,
+        "item": {
+          "id": 10,
+          "title": "电脑",
+          "price": 10
+        },
+        "action": {
+          "type": "VIEW_ORDER",
+          "text": "查看订单",
+          "targetId": 40
+        }
+      }
+    },
+    "errorCode": null,
+    "message": null
+  },
+  {
+    "type": "MESSAGE",
+    "requestId": null,
+    "data": {
+      "id": 21,
+      "conversationId": 15,
+      "senderId": 10,
+      "receiverId": 2,
+      "clientMessageId": "ORDER_PAID_40",
+      "messageType": "NOTICE",
+      "content": "《电脑》买家已付款，请联系买家安排交付。",
+      "itemId": null,
+      "readAt": null,
+      "createdAt": "2026-12-15T14:41:49.013782",
+      "item": null,
+      "noticeType": "ORDER_PAID",
+      "extra": {
+        "title": "买家已付款",
+        "level": "SUCCESS",
+        "bizType": "ORDER",
+        "bizId": 40,
+        "orderNo": "CO40",
+        "amount": 10,
+        "item": {
+          "id": 10,
+          "title": "电脑",
+          "price": 10
+        },
+        "action": {
+          "type": "VIEW_ORDER",
+          "text": "查看订单",
+          "targetId": 40
+        }
+      }
+    },
+    "errorCode": null,
+    "message": null
+  },
+  {
+    "type": "MESSAGE",
+    "requestId": null,
+    "data": {
+      "id": 22,
+      "conversationId": 18,
+      "senderId": 10,
+      "receiverId": 1,
+      "clientMessageId": "ORDER_CANCELLED_40",
+      "messageType": "NOTICE",
+      "content": "您购买的《电脑》订单已取消。",
+      "itemId": null,
+      "readAt": null,
+      "createdAt": "2026-12-15T14:41:49.017732",
+      "item": null,
+      "noticeType": "ORDER_CANCELLED",
+      "extra": {
+        "title": "订单已取消",
+        "level": "WARNING",
+        "bizType": "ORDER",
+        "bizId": 40,
+        "orderNo": "CO40",
+        "amount": 10,
+        "item": {
+          "id": 10,
+          "title": "电脑",
+          "price": 10
+        },
+        "action": {
+          "type": "VIEW_ORDER",
+          "text": "查看订单",
+          "targetId": 40
+        }
+      }
+    },
+    "errorCode": null,
+    "message": null
+  },
+  {
+    "type": "MESSAGE",
+    "requestId": null,
+    "data": {
+      "id": 24,
+      "conversationId": 18,
+      "senderId": 10,
+      "receiverId": 1,
+      "clientMessageId": "ORDER_COMPLETED_40",
+      "messageType": "NOTICE",
+      "content": "您购买的《电脑》订单交易已完成。",
+      "itemId": null,
+      "readAt": null,
+      "createdAt": "2026-12-15T14:41:49.026871",
+      "item": null,
+      "noticeType": "ORDER_COMPLETED",
+      "extra": {
+        "title": "交易完成",
+        "level": "SUCCESS",
+        "bizType": "ORDER",
+        "bizId": 40,
+        "orderNo": "CO40",
+        "amount": 10,
+        "item": {
+          "id": 10,
+          "title": "电脑",
+          "price": 10
+        },
+        "action": {
+          "type": "VIEW_ORDER",
+          "text": "查看订单",
+          "targetId": 40
+        }
+      }
+    },
+    "errorCode": null,
+    "message": null
+  },
+  {
+    "type": "MESSAGE",
+    "requestId": null,
+    "data": {
+      "id": 26,
+      "conversationId": 18,
+      "senderId": 10,
+      "receiverId": 1,
+      "clientMessageId": "ORDER_PAYMENT_EXPIRING_40",
+      "messageType": "NOTICE",
+      "content": "《电脑》即将超过付款期限，请及时付款。",
+      "itemId": null,
+      "readAt": null,
+      "createdAt": "2026-12-15T14:41:49.036555",
+      "item": null,
+      "noticeType": "ORDER_PAYMENT_EXPIRING",
+      "extra": {
+        "title": "订单即将超时",
+        "level": "WARNING",
+        "bizType": "ORDER",
+        "bizId": 40,
+        "orderNo": "CO40",
+        "amount": 10,
+        "item": {
+          "id": 10,
+          "title": "电脑",
+          "price": 10
+        },
+        "paymentDeadlineAt": "2026-12-15T14:45:48.966845200",
+        "action": {
+          "type": "VIEW_ORDER",
+          "text": "前往付款",
+          "targetId": 40
+        }
+      }
+    },
+    "errorCode": null,
+    "message": null
+  },
+  {
+    "type": "MESSAGE",
+    "requestId": null,
+    "data": {
+      "id": 27,
+      "conversationId": 18,
+      "senderId": 10,
+      "receiverId": 1,
+      "clientMessageId": "ORDER_REFUND_SUCCESS_40",
+      "messageType": "NOTICE",
+      "content": "《电脑》订单已全额退款。",
+      "itemId": null,
+      "readAt": null,
+      "createdAt": "2026-12-15T14:41:49.042056",
+      "item": null,
+      "noticeType": "ORDER_REFUND_SUCCESS",
+      "extra": {
+        "title": "退款成功",
+        "level": "SUCCESS",
+        "bizType": "ORDER",
+        "bizId": 40,
+        "orderNo": "CO40",
+        "amount": 10,
+        "item": {
+          "id": 10,
+          "title": "电脑",
+          "price": 10
+        },
+        "action": {
+          "type": "VIEW_ORDER",
+          "text": "查看退款详情",
+          "targetId": 40
+        }
+      }
+    },
+    "errorCode": null,
+    "message": null
+  },
+  {
+    "type": "MESSAGE",
+    "requestId": null,
+    "data": {
+      "id": 15,
+      "conversationId": 18,
+      "senderId": 10,
+      "receiverId": 1,
+      "clientMessageId": "REPORT_5",
+      "messageType": "NOTICE",
+      "content": "您的举报已处理。",
+      "itemId": null,
+      "readAt": null,
+      "createdAt": "2026-12-15T14:41:48.98873",
+      "item": null,
+      "noticeType": "REPORT_RESOLVED",
+      "extra": {
+        "title": "举报处理结果",
+        "level": "INFO",
+        "bizType": "REPORT",
+        "bizId": 5,
+        "status": "RESOLVED",
+        "reason": "已处理相关商品",
+        "action": {
+          "type": "VIEW_REPORT",
+          "text": "查看处理结果",
+          "targetId": 5
+        }
+      }
+    },
+    "errorCode": null,
+    "message": null
+  },
+  {
+    "type": "MESSAGE",
+    "requestId": null,
+    "data": {
+      "id": 14,
+      "conversationId": 18,
+      "senderId": 10,
+      "receiverId": 1,
+      "clientMessageId": "RESTORE_1_3",
+      "messageType": "NOTICE",
+      "content": "您的账号已解除停用，可以正常使用。",
+      "itemId": null,
+      "readAt": null,
+      "createdAt": "2026-12-15T14:41:48.984709",
+      "item": null,
+      "noticeType": "ACCOUNT_UNBANNED",
+      "extra": {
+        "title": "账号已恢复",
+        "level": "SUCCESS",
+        "bizType": "USER",
+        "bizId": 1
+      }
+    },
+    "errorCode": null,
+    "message": null
+  },
+  {
+    "type": "MESSAGE",
+    "requestId": null,
+    "data": {
+      "id": 28,
+      "conversationId": 18,
+      "senderId": 10,
+      "receiverId": 1,
+      "clientMessageId": "ANN_475553e1-f53d-4510-a92b-42113c1cd73d",
+      "messageType": "NOTICE",
+      "content": "周日凌晨维护。",
+      "itemId": null,
+      "readAt": null,
+      "createdAt": "2026-12-15T14:41:49.046607",
+      "item": null,
+      "noticeType": "SYSTEM_ANNOUNCEMENT",
+      "extra": {
+        "title": "维护提醒",
+        "bizType": "ANNOUNCEMENT",
+        "level": "INFO"
+      }
+    },
+    "errorCode": null,
+    "message": null
+  }
+]

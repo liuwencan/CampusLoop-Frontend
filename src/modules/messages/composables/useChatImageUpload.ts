@@ -20,6 +20,7 @@ export function useChatImageUpload() {
   onScopeDispose(cancel)
   async function upload(conversationId: string, file: File): Promise<void> {
     if (uploading.value || !auth.isAuthenticated) return
+    if (chat.conversations.find((entry) => entry.id === conversationId)?.isSystem) return
     failure.value = ''
     if (
       !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ||
